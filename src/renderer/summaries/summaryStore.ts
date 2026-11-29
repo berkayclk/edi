@@ -20,7 +20,7 @@ export const summaryKey = {
   incoming: (repoPath: string) => `incoming\n${repoPath}`,
   changes: (repoPath: string) => `changes\n${repoPath}`,
   message: (repoPath: string) => `message\n${repoPath}`,
-  pullRequest: (repoPath: string) => `pullRequest\n${repoPath}`,
+  unpushed: (repoPath: string) => `unpushed\n${repoPath}`,
   stash: (repoPath: string, oid: string) => `stash\n${repoPath}\n${oid}`,
   commit: (repoPath: string, oid: string) => `commit\n${repoPath}\n${oid}`,
   /** A day in History, in the open folder, with the repository filter it was asked under. */
@@ -92,7 +92,7 @@ type RepoState = Pick<RepoView, 'path' | 'status'>;
 
 /**
  * The summaries that no longer describe their repo: what a pull brings once it was pulled or more was fetched,
- * the changes once they were committed, a pull request's draft once its commits were pushed or more were made,
+ * the changes once they were committed, the commits not pushed yet once they were pushed or more were made,
  * and all three when the branch changed.
  */
 export function staleKeys(prev: RepoState[], next: RepoState[]): string[] {
@@ -105,7 +105,7 @@ export function staleKeys(prev: RepoState[], next: RepoState[]): string[] {
     const moved = was.head !== now.head;
     if (moved || was.upstream !== now.upstream || was.behind !== now.behind) keys.push(summaryKey.incoming(repo.path));
     if (moved || now.files.length === 0) keys.push(summaryKey.changes(repo.path));
-    if (moved || was.ahead !== now.ahead) keys.push(summaryKey.pullRequest(repo.path));
+    if (moved || was.ahead !== now.ahead) keys.push(summaryKey.unpushed(repo.path));
   }
   return keys;
 }

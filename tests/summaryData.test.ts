@@ -9,9 +9,9 @@ import {
   hasStaged,
   incomingMaterial,
   numstatTotals,
-  pullRequestMaterial,
   recentSubjects,
   stashMaterial,
+  unpushedMaterial,
 } from '../src/git/summaryData.js';
 import { GONE } from '../src/git/stash.js';
 import { addBareRemote, git, initRepo, makeTmpDir } from './helpers/tmpRepo.js';
@@ -127,42 +127,29 @@ describe('stashMaterial', () => {
   });
 });
 
-describe('pullRequestMaterial', () => {
-  /** A repo whose origin has main; a feature branch pushed with one commit, and one more not pushed. */
-  async function branchRepo() {
+describe('unpushedMaterial', () => {
+  it("the branch's commits not pushed yet, with their change, and nothing of what was pushed before", async () => {
     const repo = await initRepo(await makeTmpDir(), 'a', { commit: true });
     await addBareRemote(repo);
-    await git(repo, 'push', '-q', '-u', 'origin', 'main');
-    await git(repo, 'remote', 'set-head', 'origin', 'main');
     await git(repo, 'switch', '-q', '-c', 'feat/rank-badge');
     await commitFile(repo, 'RankBadge.tsx', 'badge\n', 'feat(ranking): show the weekly rank badge');
     await git(repo, 'push', '-q', '-u', 'origin', 'feat/rank-badge');
     await commitFile(repo, 'RankBadge.tsx', 'badge\ndash\n', 'fix(ranking): a dash before the first game');
-    return repo;
-  }
 
-  it("the branch's commits against the remote's default branch, pushed or not, with GitHub's compare page", async () => {
-    const repo = await branchRepo();
-    await commitFile(repo, '.github/pull_request_template.md', '## What changes\n\n## Checks\n', 'chore: template');
-    await git(repo, 'remote', 'set-url', 'origin', 'git@github.com:emir/quizei-app.git');
-    const material = ok(await pullRequestMaterial(repo));
-    expect(material.about).toBe('3 commits');
-    expect(material.text).toContain('Branch feat/rank-badge, into main: 3 commits.');
-    expect(material.text).toContain('## What changes');
-    expect(material.text).toContain('feat(ranking): show the weekly rank badge');
-    expect(material.compareUrl).toBe('https://github.com/emir/quizei-app/compare/main...feat/rank-badge');
+    const material = ok(await unpushedMaterial(repo));
+    expect(material.about).toBe('1 commit');
+    expect(material.text).toContain('Not pushed to origin/feat/rank-badge yet: 1 commit.');
+    expect(material.text).toContain('fix(ranking): a dash before the first game');
+    expect(material.text).toContain('+dash');
+    expect(material.text).not.toContain('show the weekly rank badge');
   });
 
-  it('no compare page off GitHub; on the default branch, only what is not pushed yet', async () => {
-    const repo = await branchRepo();
-    expect(ok(await pullRequestMaterial(repo)).compareUrl).toBeNull();
-    await git(repo, 'switch', '-q', 'main');
-    await commitFile(repo, 'hotfix.ts', 'fix\n', 'fix: hotfix');
-    const onMain = ok(await pullRequestMaterial(repo));
-    expect(onMain.text).toContain('Branch main: the 1 commit not pushed yet.');
-    expect(onMain.compareUrl).toBeNull();
-    await git(repo, 'push', '-q');
-    expect(await pullRequestMaterial(repo)).toEqual({ ok: false, error: 'No commits to describe' });
+  it('nothing without an upstream or with nothing to push', async () => {
+    const repo = await initRepo(await makeTmpDir(), 'a', { commit: true });
+    expect(await unpushedMaterial(repo)).toEqual({ ok: false, error: 'The branch has no upstream' });
+    await addBareRemote(repo);
+    await git(repo, 'push', '-q', '-u', 'origin', 'main');
+    expect(await unpushedMaterial(repo)).toEqual({ ok: false, error: 'Nothing to push' });
   });
 });
 

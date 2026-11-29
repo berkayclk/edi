@@ -2,20 +2,19 @@ import { stashMessage } from '../git/stash.js';
 import { runGit } from '../git/exec.js';
 import {
   type Material,
-  type PullRequestMaterial,
   block,
   changesMaterial,
   commitMaterial,
   dayMaterial,
   hasStaged,
   incomingMaterial,
-  pullRequestMaterial,
   recentSubjects,
   stashMaterial,
+  unpushedMaterial,
 } from '../git/summaryData.js';
 import type { ClaudeUsage, SummaryRequest, SummaryResult } from '../shared/api.js';
 import { type ClaudeOutcome, type ClaudeRunOptions, askClaude } from './claudeRun.js';
-import { cleanLine, cleanMessage, promptFor, splitPullRequest, unfence } from './summaryPrompts.js';
+import { cleanLine, cleanMessage, promptFor, unfence } from './summaryPrompts.js';
 import type { Workspace } from './workspace.js';
 
 /** A stash id: a full commit id. */
@@ -39,8 +38,6 @@ export interface SummaryDeps {
   usage?(): Promise<ClaudeUsage | null>;
   now?(): number;
 }
-
-type SummaryDone = Extract<SummaryResult, { ok: true }>;
 
 const isId = (id: unknown): id is number => typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
 const isStrings = (value: unknown, max: number): value is string[] =>
@@ -93,7 +90,7 @@ export class SummaryOps {
   private async run(request: Record<string, unknown>, signal: AbortSignal): Promise<SummaryResult> {
     const kind = request.kind as SummaryRequest['kind'];
     let cwd: string;
-    let material: Material | PullRequestMaterial;
+    let material: Material;
     if (kind === 'day') {
       const read = this.dayRepos(request.commits);
       if (read === null || typeof request.label !== 'string') return INVALID;
@@ -122,8 +119,8 @@ export class SummaryOps {
           if (typeof request.oid !== 'string' || !STASH_OID.test(request.oid)) return INVALID;
           material = await stashMaterial(repo.path, request.oid);
           break;
-        case 'pullRequest':
-          material = await pullRequestMaterial(repo.path);
+        case 'unpushed':
+          material = await unpushedMaterial(repo.path);
           break;
         case 'commit': {
           const oid = await this.resolve(repo.path, request.oid);
@@ -145,17 +142,13 @@ export class SummaryOps {
       return { ok: false, reason: 'limit', ...limitInfo(usage, outcome.resetsAt ?? null) };
     }
     const at = (this.deps.now ?? Date.now)();
-    const done = (text: string, extra: Partial<SummaryDone> = {}): SummaryResult =>
-      text === '' ? { ok: false, reason: 'failed', error: 'Claude Code gave no answer' } : { ok: true, text, about: material.ok ? material.about : '', at, ...extra };
+    const { about } = material;
+    const done = (text: string): SummaryResult => (text === '' ? { ok: false, reason: 'failed', error: 'Claude Code gave no answer' } : { ok: true, text, about, at });
     switch (kind) {
       case 'message':
         return done(cleanMessage(outcome.text));
       case 'stash':
         return done(stashMessage(cleanLine(outcome.text)));
-      case 'pullRequest': {
-        const { title, body } = splitPullRequest(outcome.text);
-        return done(title === '' ? '' : body, { title, compareUrl: 'compareUrl' in material ? material.compareUrl : null });
-      }
       default:
         return done(unfence(outcome.text));
     }

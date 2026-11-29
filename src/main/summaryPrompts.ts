@@ -1,7 +1,7 @@
 // What Claude Code is asked for each summary, and how its answer is tidied. Pure functions.
 import type { SummaryKind } from '../shared/api.js';
 
-/** The language summaries are written in. A commit message or pull request follows the repository's own. */
+/** The language summaries are written in. A commit message follows the repository's own. */
 export const SUMMARY_LANGUAGE = 'Turkish';
 
 const ROLE =
@@ -37,12 +37,11 @@ const ASKS: Record<SummaryKind, string> = {
   stash:
     `Below is a git stash: changes set aside without a commit. Describe it in one line in ${SUMMARY_LANGUAGE}, at most 80 characters, ` +
     'so the developer recognizes it in a list of stashes: what the work is about, and how far it got. Output only that line.',
-  pullRequest:
-    'Draft a pull request for the branch below, from its commits and its change. ' +
-    'Write it in the repository\'s own language and style, as its recent commit subjects show. ' +
-    'Output the title on the first line (no "Title:" and no "#"), a blank line, then the description in Markdown. ' +
-    'If the repository has a pull request template, fill in its sections; otherwise use a "## Summary" section with 1 to 4 bullets saying what changes and why, ' +
-    'and a "## Testing" section only if the change shows how it was tested. Keep it short.',
+  unpushed:
+    'Below are the commits on the developer\'s branch that are not pushed yet, and their combined change. ' +
+    'Summarize what they do, for the developer who is about to push them. ' +
+    'If something looks unfinished (leftover debug output, a TODO, a test that was skipped), say so briefly. ' +
+    BULLETS,
   commit:
     `Explain the commit below to a developer reading it in a Git client. Write in ${SUMMARY_LANGUAGE}, in one to three short paragraphs: ` +
     'what the commit does and why it matters, then anything to watch for (a migration, a changed API or behavior, something left out). ' +
@@ -90,23 +89,4 @@ export function cleanLine(text: string): string {
     .replace(/^\*\*(.*)\*\*$/, '$1')
     .replace(/^(["'“])(.*)(["'”])$/, '$2')
     .trim();
-}
-
-/** A pull request's title (its first line, without "#" or "Title:") and description (the rest). */
-export function splitPullRequest(text: string): { title: string; body: string } {
-  const lines = unfence(text).split('\n');
-  const first = lines.findIndex((line) => line.trim() !== '');
-  if (first === -1) return { title: '', body: '' };
-  const title = lines[first]!
-    .trim()
-    .replace(/^#+\s*/, '')
-    .replace(/^\*\*(.*)\*\*$/, '$1')
-    .replace(/^title:\s*/i, '')
-    .trim();
-  const body = lines
-    .slice(first + 1)
-    .join('\n')
-    .replace(/^\s*\n/, '')
-    .trim();
-  return { title, body };
 }

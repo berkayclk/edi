@@ -365,8 +365,8 @@ export type SummaryRequest =
   | { kind: 'message'; repoPath: string }
   /** One line about a stash (named by its commit id), which can become its name. */
   | { kind: 'stash'; repoPath: string; oid: string }
-  /** A pull request's title and description for the branch. */
-  | { kind: 'pullRequest'; repoPath: string }
+  /** What the branch's commits not pushed yet do. */
+  | { kind: 'unpushed'; repoPath: string }
   /** What a commit does, and what to watch for. */
   | { kind: 'commit'; repoPath: string; oid: string }
   /** A day in History: the commits listed under its header, by repository; `unpushed`: those not pushed yet. */
@@ -380,16 +380,12 @@ export type SummaryFailure = 'missing' | 'limit' | 'failed' | 'cancelled';
 export type SummaryResult =
   | {
       ok: true;
-      /** Markdown for a summary; the message for `message`; the line for `stash`; the description for `pullRequest`. */
+      /** Markdown for a summary; the message for `message`; the line for `stash`. */
       text: string;
-      /** A pull request's title. */
-      title?: string;
       /** What was read, for the footer: "4 commits", "3 files, 84 lines". */
       about: string;
       /** When it finished (epoch ms). */
       at: number;
-      /** A pull request on GitHub: the page that opens one from this branch, before the title and description are added. */
-      compareUrl?: string | null;
     }
   | {
       ok: false;
