@@ -15,6 +15,7 @@ import {
   ChevronRight,
   ClaudeMark,
   ExternalIcon,
+  FileIcon,
   MinusIcon,
   Spinner,
   StageIcon,
@@ -89,6 +90,8 @@ export interface GitPanelProps {
   onFileMenu?(repoPath: string, file: FileChange, group: Group): void;
   /** A key on a changed file's row: ⌥⌘C, ⇧⌥⌘C or ⌥⌘R (what its menu shows). */
   onFileKey?(repoPath: string, file: FileChange, action: 'copyPath' | 'copyRelativePath' | 'reveal'): void;
+  /** The Open file button on a changed file's row: the file itself in the file view, not its change. */
+  onShowFile?(repoPath: string, file: FileChange): void;
   /** The open folder is this one repo: its stashes expand it and are all listed. */
   single?: boolean;
   /** The repo's stashes; read when an expanded repo has any. */
@@ -169,6 +172,7 @@ function Repo(props: GitPanelProps & { repo: RepoView }) {
     discard: props.onDiscard && ((file: FileChange | null) => props.onDiscard!(repo.path, file)),
     menu: props.onFileMenu && ((file: FileChange, group: Group) => props.onFileMenu!(repo.path, file, group)),
     fileKey: props.onFileKey && ((file: FileChange, action: 'copyPath' | 'copyRelativePath' | 'reveal') => props.onFileKey!(repo.path, file, action)),
+    showFile: props.onShowFile && ((file: FileChange) => props.onShowFile!(repo.path, file)),
   };
 
   if (!status) {
@@ -430,6 +434,8 @@ function SyncIcons(props: { ahead: number; behind: number; hasRemote: boolean; p
 interface FileGroupProps {
   menu?(file: FileChange, group: Group): void;
   fileKey?(file: FileChange, action: 'copyPath' | 'copyRelativePath' | 'reveal'): void;
+  /** Opens the file itself (the Open file button). */
+  showFile?(file: FileChange): void;
   title: string;
   group: Group;
   files: FileChange[];
@@ -496,7 +502,7 @@ function GroupHead(props: { title: string; count: number; collapsed: boolean; on
 /** What clicking a changed file's row opens: a new file has no old version, so it opens in the file view. */
 export const opensIn = (file: FileChange) => (file.kind === 'untracked' ? 'file' : 'diff');
 
-function FileGroup({ title, group, files, busy, run, blocked, open, openIn, selectedPath, selectedKind, repoPath, discard: discardAny, menu, fileKey, summary }: FileGroupProps) {
+function FileGroup({ title, group, files, busy, run, blocked, open, openIn, selectedPath, selectedKind, repoPath, discard: discardAny, menu, fileKey, showFile, summary }: FileGroupProps) {
   const discard = group === 'changes' ? discardAny : undefined;
   const [collapsed, toggle] = useCollapsed(`${repoPath}\n${group}`);
   if (files.length === 0) return null;
@@ -555,6 +561,7 @@ function FileGroup({ title, group, files, busy, run, blocked, open, openIn, sele
           openIn={openIn}
           menu={menu}
           fileKey={fileKey}
+          showFile={showFile}
           selected={file.path === selectedPath && selectedKind === opensIn(file)}
         />
       ))}
@@ -855,10 +862,14 @@ interface FileRowProps {
   discard?(file: FileChange): void;
   menu?(file: FileChange, group: Group): void;
   fileKey?(file: FileChange, action: 'copyPath' | 'copyRelativePath' | 'reveal'): void;
+  showFile?(file: FileChange): void;
 }
 
-/** Clicking a row opens the file in the center panel; the buttons on the right only discard, stage or unstage. */
-function FileRow({ file, group, busy, blocked, discard, selected, run, open, openIn, menu, fileKey }: FileRowProps) {
+/**
+ * Clicking a row opens its change in the center panel (a new file's content); the buttons on the right open the
+ * file itself, discard, stage or unstage.
+ */
+function FileRow({ file, group, busy, blocked, discard, selected, run, open, openIn, menu, fileKey, showFile }: FileRowProps) {
   const { name, dir } = splitPath(file.path);
   const mark = letter(file, group);
   const discardButton = () => {
@@ -923,6 +934,11 @@ function FileRow({ file, group, busy, blocked, discard, selected, run, open, ope
       {group === 'staged' && isPartlyStaged(file) && <span className="chip">partly staged</span>}
       {/* Shown while the pointer is over the row (or a button in it has focus); spaced like the header's. */}
       <div className="file-actions">
+        {/* A deleted file has nothing to open; a conflicted one has Open in… instead. Opening doesn't wait for git. */}
+        {showFile &&
+          group !== 'conflicts' &&
+          !isDeletion(file, group) &&
+          button('open-file', `Open ${name}`, 'Open file', () => showFile(file), <FileIcon size={12} />, false)}
         {group === 'staged' && button('unstage-file', `Unstage ${name}`, 'Unstage', { op: 'unstage', file }, <MinusIcon size={12} />)}
         {group === 'conflicts' && (
           <OpenInMenu
