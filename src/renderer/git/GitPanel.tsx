@@ -93,6 +93,7 @@ export function GitPanel() {
       onDiscard={(repoPath, file) => void useApp.getState().discardChanges(repoPath, file)}
       onFileMenu={(repoPath, file, group) => void fileMenu(repoPath, file, group)}
       onFileKey={fileAction}
+      onShowFile={(repoPath, file) => fileAction(repoPath, file, 'openFile')}
       onUndoCommit={(repoPath, commit) => {
         void edi.confirmUndo(commit.subject).then((yes) => {
           if (yes) void gitOp(repoPath, { op: 'undoCommit', oid: commit.oid });

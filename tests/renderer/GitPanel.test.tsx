@@ -222,6 +222,31 @@ describe('GitPanelView, opening files', () => {
     expect(onOpenFile).toHaveBeenCalledWith('/w/quizei-app', expect.objectContaining({ path: 'lib/old.ts' }), false);
   });
 
+  it('Open file shows the file itself on CHANGES and STAGED rows, first among the buttons; none for a deleted file', () => {
+    const onOpenFile = vi.fn();
+    const onShowFile = vi.fn();
+    render(<GitPanelView repos={repos} expanded={{}} onToggle={() => undefined} onOpenFile={onOpenFile} onShowFile={onShowFile} onDiscard={vi.fn()} />);
+    const button = within(fileRow('changes', 'app/play.tsx')).getByTestId('open-file');
+    expect(button.getAttribute('title')).toBe('Open file');
+    fireEvent.click(button);
+    fireEvent.doubleClick(button);
+    expect(onShowFile).toHaveBeenCalledTimes(1);
+    expect(onShowFile).toHaveBeenCalledWith('/w/quizei-app', expect.objectContaining({ path: 'app/play.tsx' }));
+    expect(onOpenFile).not.toHaveBeenCalled();
+    const buttons = (group: string, path: string) => within(fileRow(group, path)).getAllByRole('button').map((el) => el.getAttribute('data-testid'));
+    expect(buttons('changes', 'app/play.tsx')).toEqual(['open-file', 'discard-file', 'stage-file']);
+    expect(buttons('staged', 'app/play.tsx')).toEqual(['open-file', 'unstage-file']);
+    expect(buttons('changes', 'new.ts')).toContain('open-file');
+    expect(buttons('changes', 'lib/old.ts')).not.toContain('open-file');
+  });
+
+  it('Open file works while git is busy in the repository', () => {
+    const busy = repo('quizei-app', { busy: 'Pushing…', status: status({ files: [file('app/play.tsx', '.', 'M')] }) });
+    render(<GitPanelView repos={[busy]} expanded={{}} onToggle={() => undefined} onShowFile={vi.fn()} />);
+    expect((within(fileRow('changes', 'app/play.tsx')).getByTestId('open-file') as HTMLButtonElement).disabled).toBe(false);
+    expect((within(fileRow('changes', 'app/play.tsx')).getByTestId('stage-file') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('the stage button does not open the file', () => {
     const { onOpenFile, onOp } = renderOpen();
     const button = within(fileRow('changes', 'lib/old.ts')).getByTestId('stage-file');
