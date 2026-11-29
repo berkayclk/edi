@@ -56,23 +56,15 @@ describe('SummaryOps', () => {
     expect(await ops.summarize(2, { kind: 'stash', repoPath: repo, oid: 'stash@{0}' })).toEqual(INVALID);
   });
 
-  it("a pull request's title and description, with the compare page", async () => {
-    const { repo, ops } = await setup(() => ({ ok: true, text: 'Show the weekly rank badge\n\n## Summary\n- Adds it.' }));
+  it('the commits not pushed yet, summed up in Turkish', async () => {
+    const { repo, ops, runs } = await setup(() => ({ ok: true, text: '- **Rozet:** Haftalık sıra rozeti eklendi.' }));
     await addBareRemote(repo);
     await git(repo, 'push', '-q', '-u', 'origin', 'main');
-    await git(repo, 'remote', 'set-head', 'origin', 'main');
-    await git(repo, 'switch', '-q', '-c', 'feat/badge');
-    await git(repo, 'commit', '-q', '-am', 'feat: badge');
-    await git(repo, 'push', '-q', '-u', 'origin', 'feat/badge');
-    await git(repo, 'remote', 'set-url', 'origin', 'https://github.com/emir/quizei-app.git');
-    expect(await ops.summarize(1, { kind: 'pullRequest', repoPath: repo })).toEqual({
-      ok: true,
-      title: 'Show the weekly rank badge',
-      text: '## Summary\n- Adds it.',
-      about: '1 commit',
-      at: 42,
-      compareUrl: 'https://github.com/emir/quizei-app/compare/main...feat/badge',
-    });
+    await git(repo, 'commit', '-q', '-am', 'feat: rank badge');
+    expect(await ops.summarize(1, { kind: 'unpushed', repoPath: repo })).toEqual({ ok: true, text: '- **Rozet:** Haftalık sıra rozeti eklendi.', about: '1 commit', at: 42 });
+    expect(runs[0]!.prompt).toContain('not pushed yet');
+    expect(runs[0]!.prompt).toContain('Write in Turkish');
+    expect(runs[0]!.prompt).toContain('feat: rank badge');
   });
 
   it('a commit by a short id; a day across repositories runs in the open folder', async () => {

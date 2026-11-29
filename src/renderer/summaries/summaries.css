@@ -112,7 +112,7 @@
   color: var(--muted);
 }
 
-/* Small text buttons: Cancel, Try again, Open on GitHub, Use as its name. */
+/* Small text buttons: Cancel, Try again, Use as its name. */
 .summary-button {
   flex: none;
   height: 22px;
@@ -168,32 +168,6 @@
 
 .summary-skeleton span:nth-child(3) {
   width: 64%;
-}
-
-/* A drafted pull request: its title, then its description as it will be pasted. */
-.summary-pr {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.summary-pr-title {
-  font-weight: 600;
-}
-
-.summary-pr-body {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  line-height: 1.55;
-  color: var(--text-2);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.summary-pr-body.long {
-  max-height: 260px;
-  overflow-y: auto;
 }
 
 /* Markdown in a summary. */

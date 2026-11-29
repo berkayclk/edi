@@ -76,10 +76,6 @@ export interface SummaryCardProps {
   onAgain(): void;
   /** Closes the card; while it runs, stops it. */
   onClose(): void;
-  /** Buttons beside refresh and close, for a result. */
-  actions?: ReactNode;
-  /** The result's content; its text as Markdown by default. */
-  body?: ReactNode;
   againLabel?: string;
   closeLabel?: string;
   testId?: string;
@@ -88,7 +84,7 @@ export interface SummaryCardProps {
 
 /** A summary in place: reading while it runs, then the result, or why there is none. */
 export function SummaryCard(props: SummaryCardProps) {
-  const { label, run, now, onAgain, onClose, actions, againLabel = 'Summarize again', closeLabel = 'Close the summary' } = props;
+  const { label, run, now, onAgain, onClose, againLabel = 'Summarize again', closeLabel = 'Close the summary' } = props;
   const { result } = run;
   const className = `summary-card${props.className ? ` ${props.className}` : ''}`;
   const close = (
@@ -145,13 +141,14 @@ export function SummaryCard(props: SummaryCardProps) {
           <Sparkles size={12} strokeWidth={2} aria-hidden="true" />
         </span>
         <span className="summary-label">{label}</span>
-        {actions}
         <button className="icon-button tiny" aria-label={againLabel} title={againLabel} onClick={onAgain}>
           <RefreshIcon size={12} />
         </button>
         {close}
       </div>
-      <div className="summary-body">{props.body ?? <Markdown text={result.text} />}</div>
+      <div className="summary-body">
+        <Markdown text={result.text} />
+      </div>
       <div className="summary-foot">
         Claude Code · {result.about} · {longAgo(result.at, now)}
       </div>

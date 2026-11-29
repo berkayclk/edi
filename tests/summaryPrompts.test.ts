@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SUMMARY_LANGUAGE, cleanLine, cleanMessage, promptFor, splitPullRequest, unfence } from '../src/main/summaryPrompts.js';
+import { SUMMARY_LANGUAGE, cleanLine, cleanMessage, promptFor, unfence } from '../src/main/summaryPrompts.js';
 
 describe('promptFor', () => {
   it('asks for summaries in Turkish, and for a message in the repository’s own style; the material comes last as data', () => {
@@ -11,6 +11,10 @@ describe('promptFor', () => {
     const message = promptFor('message', 'diff');
     expect(message).toContain("repository's own style");
     expect(message).not.toContain('Turkish');
+    const unpushed = promptFor('unpushed', 'diff');
+    expect(unpushed).toContain('not pushed yet');
+    expect(unpushed).toContain('Write in Turkish');
+    expect(unpushed).not.toContain('pull request');
   });
 });
 
@@ -30,11 +34,5 @@ describe('tidying the answer', () => {
     expect(cleanLine('- **Rozet denemesi: toplam puan gösteriliyor**\nikinci')).toBe('Rozet denemesi: toplam puan gösteriliyor');
     expect(cleanLine('\n"Reklam alanı boyutları"')).toBe('Reklam alanı boyutları');
     expect(cleanLine('')).toBe('');
-  });
-
-  it("a pull request: the title is the first line, the description the rest", () => {
-    expect(splitPullRequest('# Show the weekly rank badge\n\n## Summary\n- Adds RankBadge.')).toEqual({ title: 'Show the weekly rank badge', body: '## Summary\n- Adds RankBadge.' });
-    expect(splitPullRequest('Title: Fix ad slots\n\nBody')).toEqual({ title: 'Fix ad slots', body: 'Body' });
-    expect(splitPullRequest('   ')).toEqual({ title: '', body: '' });
   });
 });

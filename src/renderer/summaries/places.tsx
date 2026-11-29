@@ -1,5 +1,4 @@
 // A summary's place: its sparkle and the card its result opens in, both found by the place's key in the store.
-import type { ReactNode } from 'react';
 import type { SummaryRequest, SummaryResult } from '../../shared/api';
 import { useNow } from '../components/useNow';
 import { SparkButton, SummaryCard, type SummaryCardProps } from './SummaryCard';
@@ -33,32 +32,11 @@ export function SummarySpark(props: { place: SummaryPlace; title: string; size?:
   );
 }
 
-export type SummaryDone = Extract<SummaryResult, { ok: true }>;
-
 /** The place's card, while it runs and with its result; nothing before it was asked for or once closed. */
-export function PlaceCard(
-  props: Omit<SummaryCardProps, 'run' | 'now' | 'onAgain' | 'onClose' | 'body' | 'actions'> & {
-    place: SummaryPlace;
-    /** The result's content, if not its text as Markdown. */
-    body?(done: SummaryDone): ReactNode;
-    /** Buttons for the result, beside refresh and close. */
-    actions?(done: SummaryDone): ReactNode;
-  },
-) {
-  const { place, body, actions, ...card } = props;
+export function PlaceCard(props: Omit<SummaryCardProps, 'run' | 'now' | 'onAgain' | 'onClose'> & { place: SummaryPlace }) {
+  const { place, ...card } = props;
   const run = useSummary(place.key);
   const now = useNow(30_000);
   if (!run) return null;
-  const done = run.result?.ok ? run.result : null;
-  return (
-    <SummaryCard
-      {...card}
-      run={run}
-      now={now}
-      body={body && done ? body(done) : undefined}
-      actions={actions && done ? actions(done) : undefined}
-      onAgain={() => void startSummary(place)}
-      onClose={() => closeSummary(place.key)}
-    />
-  );
+  return <SummaryCard {...card} run={run} now={now} onAgain={() => void startSummary(place)} onClose={() => closeSummary(place.key)} />;
 }

@@ -17,7 +17,6 @@ vi.mock('../../src/renderer/bridge', () => ({ edi: bridge.edi }));
 const { useSummaries, summaryKey, staleKeys, sparkState } = await import('../../src/renderer/summaries/summaryStore');
 const { markdownBlocks, Markdown } = await import('../../src/renderer/summaries/Markdown');
 const { SummaryCard, problemText } = await import('../../src/renderer/summaries/SummaryCard');
-const { pullRequestUrl, MAX_URL } = await import('../../src/renderer/summaries/pullRequest');
 const { useApp } = await import('../../src/renderer/store');
 
 afterEach(cleanup);
@@ -101,7 +100,7 @@ describe('the summary store', () => {
     expect(staleKeys(at({}), at({}))).toEqual([]);
     expect(staleKeys(at({}), at({ behind: 0 }))).toEqual([summaryKey.incoming('/w/app')]);
     expect(staleKeys(at({}), at({ files: [] }))).toEqual([summaryKey.changes('/w/app')]);
-    expect(staleKeys(at({}), at({ ahead: 0 }))).toEqual([summaryKey.pullRequest('/w/app')]);
+    expect(staleKeys(at({}), at({ ahead: 0 }))).toEqual([summaryKey.unpushed('/w/app')]);
     expect(staleKeys(at({}), at({ head: 'feat/x' }))).toHaveLength(3);
 
     useSummaries.setState({ runs: { [summaryKey.commit('/w/app', 'a'.repeat(40))]: { id: 1, request: { kind: 'commit', repoPath: '/w/app', oid: 'a' }, reading: '', result: done('x') } } });
@@ -141,14 +140,6 @@ describe('SummaryCard', () => {
     render(<SummaryCard label="SUMMARY" run={run({ ok: false, reason: 'failed', error: 'Invalid API key · Please run /login' })} now={now} onAgain={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText('Invalid API key · Please run /login')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
-  });
-});
-
-describe('pullRequestUrl', () => {
-  it('fills in the title and description; a description too long for the address is left for Copy', () => {
-    const url = pullRequestUrl('https://github.com/emir/app/compare/main...feat/badge', 'Show the badge', '## Summary\n- Adds it & more');
-    expect(url).toBe('https://github.com/emir/app/compare/main...feat/badge?expand=1&title=Show%20the%20badge&body=%23%23%20Summary%0A-%20Adds%20it%20%26%20more');
-    expect(pullRequestUrl('https://github.com/e/a/compare/main...x', 'T', 'x'.repeat(MAX_URL))).toBe('https://github.com/e/a/compare/main...x?expand=1&title=T');
   });
 });
 

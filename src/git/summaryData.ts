@@ -2,7 +2,6 @@
 // size. Read-only, and nothing is fetched (GIT_NO_LAZY_FETCH).
 import { type GitResult, OUTPUT_TOO_LARGE, runGit } from './exec.js';
 import { NO_LAZY_FETCH, PINNED } from './log.js';
-import { repoWebUrl } from './remoteUrl.js';
 import { GONE, listStashes } from './stash.js';
 
 /** Characters of diff sent at most; past that the diff is cut, and says so. */
@@ -12,8 +11,6 @@ export const MAX_COMMITS = 50;
 /** New files whose content goes along (the rest by name), and how much of each. */
 export const MAX_NEW_FILES = 20;
 const MAX_NEW_FILE = 4000;
-/** A pull request template longer than this is cut. */
-const MAX_TEMPLATE = 4000;
 /** Reading a diff larger than this is given up: it couldn't be sent anyway. */
 const MAX_READ = 4 * 1_048_576;
 /** Stashes looked through for one named by its id. */
@@ -125,19 +122,38 @@ async function messagesOf(repo: string, range: string[]): Promise<string> {
   return log.ok ? log.stdout : '';
 }
 
-/** What a pull would bring: the upstream's commits the branch doesn't have, and their change since the two parted. */
-export async function incomingMaterial(repo: string): Promise<Material> {
+/**
+ * Commits on one side of the branch and its upstream: their messages and their change since the two parted.
+ * `range` names them (`HEAD..@{u}`), `diff` their change (`HEAD...@{u}`).
+ */
+async function upstreamSide(repo: string, opts: { range: string; diff: string; none: string; heading(upstream: string, count: number): string }): Promise<Material> {
   const upstream = await read(repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']);
   const name = upstream.ok ? upstream.stdout.trim() : '';
   if (name === '') return { ok: false, error: 'The branch has no upstream' };
-  const count = await countOf(repo, 'HEAD..@{u}');
-  if (count === 0) return { ok: false, error: 'Nothing to pull' };
-  const [messages, diff] = await Promise.all([messagesOf(repo, ['HEAD..@{u}']), diffOf(repo, ['HEAD...@{u}'])]);
-  return {
-    ok: true,
-    about: commitsAbout(count),
-    text: join(`Pulling from ${name}: ${commitsAbout(count)}.`, block('commits', messages), diff.text),
-  };
+  const count = await countOf(repo, opts.range);
+  if (count === 0) return { ok: false, error: opts.none };
+  const [messages, diff] = await Promise.all([messagesOf(repo, [opts.range]), diffOf(repo, [opts.diff])]);
+  return { ok: true, about: commitsAbout(count), text: join(opts.heading(name, count), block('commits', messages), diff.text) };
+}
+
+/** What a pull would bring: the upstream's commits the branch doesn't have, and their change since the two parted. */
+export function incomingMaterial(repo: string): Promise<Material> {
+  return upstreamSide(repo, {
+    range: 'HEAD..@{u}',
+    diff: 'HEAD...@{u}',
+    none: 'Nothing to pull',
+    heading: (upstream, count) => `Pulling from ${upstream}: ${commitsAbout(count)}.`,
+  });
+}
+
+/** The branch's commits its upstream doesn't have yet, and their change since the two parted. */
+export function unpushedMaterial(repo: string): Promise<Material> {
+  return upstreamSide(repo, {
+    range: '@{u}..HEAD',
+    diff: '@{u}...HEAD',
+    none: 'Nothing to push',
+    heading: (upstream, count) => `Not pushed to ${upstream} yet: ${commitsAbout(count)}.`,
+  });
 }
 
 /** New files: their content (as a diff from nothing) for the first MAX_NEW_FILES, the rest by name. */
@@ -203,90 +219,6 @@ export async function stashMaterial(repo: string, oid: string): Promise<Material
     ok: true,
     about: plural(files, 'file'),
     text: join(`Stash: ${entry.subject}`, tracked.text, added ? block('new-files', added.text) : ''),
-  };
-}
-
-const TEMPLATES = [
-  '.github/pull_request_template.md',
-  '.github/PULL_REQUEST_TEMPLATE.md',
-  'docs/pull_request_template.md',
-  'pull_request_template.md',
-  'PULL_REQUEST_TEMPLATE.md',
-];
-
-/** The repository's pull request template, as committed; empty if it has none. */
-async function templateOf(repo: string): Promise<string> {
-  for (const path of TEMPLATES) {
-    const shown = await read(repo, ['show', `HEAD:${path}`], { okCodes: [0, 128], maxOutput: MAX_READ });
-    if (shown.ok && shown.stdout.trim() !== '') return clip(shown.stdout, MAX_TEMPLATE);
-  }
-  return '';
-}
-
-async function config(repo: string, key: string): Promise<string> {
-  const result = await read(repo, ['config', '--get', key], { okCodes: [0, 1] });
-  return result.ok ? result.stdout.trim() : '';
-}
-
-async function refExists(repo: string, ref: string): Promise<boolean> {
-  const result = await read(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { okCodes: [0, 1] });
-  return result.ok && result.stdout.trim() !== '';
-}
-
-/** The branch a pull request would go into: the remote's default branch (`origin/HEAD`), else its main or master. */
-async function baseOf(repo: string, remote: string): Promise<string | null> {
-  const head = await read(repo, ['symbolic-ref', '--quiet', '--short', `refs/remotes/${remote}/HEAD`], { okCodes: [0, 1] });
-  const named = head.ok ? head.stdout.trim() : '';
-  if (named !== '' && (await refExists(repo, named))) return named;
-  for (const branch of ['main', 'master']) {
-    if (await refExists(repo, `${remote}/${branch}`)) return `${remote}/${branch}`;
-  }
-  return null;
-}
-
-const pathOf = (branch: string) => branch.split('/').map(encodeURIComponent).join('/');
-
-export type PullRequestMaterial = (Material & { ok: true; compareUrl: string | null }) | { ok: false; error: string };
-
-/**
- * A pull request for the current branch: its commits and change against the remote's default branch (all of
- * them, pushed or not, as the pull request will hold them), the repository's template and recent subjects. On the
- * default branch itself, only the commits not pushed yet. `compareUrl`: GitHub's page for opening it.
- */
-export async function pullRequestMaterial(repo: string): Promise<PullRequestMaterial> {
-  const current = await read(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { okCodes: [0, 1] });
-  const branch = current.ok ? current.stdout.trim() : '';
-  if (branch === '') return { ok: false, error: 'Not on a branch' };
-  const remote = await config(repo, `branch.${branch}.remote`);
-  const merge = (await config(repo, `branch.${branch}.merge`)).replace(/^refs\/heads\//, '');
-  if (remote === '' || merge === '') return { ok: false, error: 'The branch has no upstream' };
-  const base = await baseOf(repo, remote);
-  const baseBranch = base?.slice(remote.length + 1) ?? null;
-  const intoBase = base !== null && baseBranch !== merge;
-  const range = intoBase ? `${base}..HEAD` : '@{u}..HEAD';
-  const count = await countOf(repo, range);
-  if (count === 0) return { ok: false, error: 'No commits to describe' };
-
-  const [messages, diff, template, subjects, url] = await Promise.all([
-    messagesOf(repo, [range]),
-    diffOf(repo, [intoBase ? `${base}...HEAD` : '@{u}...HEAD']),
-    templateOf(repo),
-    recentSubjects(repo, base ?? 'HEAD'),
-    read(repo, ['remote', 'get-url', '--', remote]),
-  ]);
-  const web = url.ok ? repoWebUrl(url.stdout.trim()) : null;
-  const compareUrl = intoBase && web?.label === 'GitHub' ? `${web.url}/compare/${pathOf(baseBranch!)}...${pathOf(merge)}` : null;
-  return {
-    ok: true,
-    about: commitsAbout(count),
-    compareUrl,
-    text: join(
-      intoBase ? `Branch ${branch}, into ${baseBranch}: ${commitsAbout(count)}.` : `Branch ${branch}: the ${commitsAbout(count)} not pushed yet.`,
-      block('recent-subjects', subjects),
-      block('pull-request-template', template),
-      block('commits', messages),
-      diff.text,
-    ),
   };
 }
 

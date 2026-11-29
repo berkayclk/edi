@@ -29,7 +29,6 @@ import { NoRepos } from '../components/NoRepos';
 import { StashMenu } from './StashMenu';
 import { SparkButton, problemText } from '../summaries/SummaryCard';
 import { PlaceCard, type SummaryPlace, SummarySpark, closeSummary, startSummary } from '../summaries/places';
-import { PullRequestActions, PullRequestBody } from '../summaries/pullRequest';
 import { readingCommits, readingFiles, readingText, summaryKey, useSummary } from '../summaries/summaryStore';
 import { useNow } from '../components/useNow';
 import {
@@ -104,10 +103,8 @@ export interface GitPanelProps {
   stashMenu?(canApply: boolean): Promise<StashMenuAction | null>;
   /** A switch or pull git refused because of local changes, per repo: the error box offers to stash and retry it. */
   retries?: Record<string, StashRetry>;
-  /** Claude summaries: the sparkle buttons (incoming, changes, the commit message, a pull request, stashes) and their cards. */
+  /** Claude summaries: the sparkle buttons (incoming, changes, the commit message, unpushed, stashes) and their cards. */
   summaries?: boolean;
-  /** "Push and open on GitHub" on a drafted pull request: push the branch, then open the page (`url`). */
-  onOpenPullRequest?(repoPath: string, url: string): void;
   /** "Use as its name" on a stash's summary. */
   onRenameStash?(repoPath: string, stash: StashEntry, name: string): void;
 }
@@ -352,7 +349,6 @@ function Repo(props: GitPanelProps & { repo: RepoView }) {
               ahead={repo.status.ahead ?? 0}
               busy={busy}
               summaries={summaries}
-              onOpenPullRequest={props.onOpenPullRequest && ((url) => props.onOpenPullRequest!(repo.path, url))}
               load={props.loadUnpushed}
               selectedOid={selectedCommit}
               onOpen={(oid, pin) => props.onOpenCommit?.(repo.path, oid, pin)}
@@ -619,9 +615,8 @@ interface UnpushedGroupProps {
   headOid: string | null;
   ahead: number;
   busy: boolean;
-  /** Draft a pull request with Claude Code. */
+  /** Summarize them with Claude Code. */
   summaries?: boolean;
-  onOpenPullRequest?(url: string): void;
   load?(repoPath: string): Promise<UnpushedResult>;
   /** The commit open in the center panel. */
   selectedOid: string | null;
@@ -630,27 +625,17 @@ interface UnpushedGroupProps {
 }
 
 /** Commits made but not pushed yet, newest first; read again whenever HEAD or the count moves. */
-function UnpushedGroup({ repoPath, headOid, ahead, busy, summaries, onOpenPullRequest, load, selectedOid, onOpen, onUndo }: UnpushedGroupProps) {
+function UnpushedGroup({ repoPath, headOid, ahead, busy, summaries, load, selectedOid, onOpen, onUndo }: UnpushedGroupProps) {
   const [collapsed, toggle] = useCollapsed(`${repoPath}\nunpushed`);
   const result = useCommitList(load, repoPath, [headOid, ahead]);
   const list = result?.ok ? result : null;
-  const place: SummaryPlace = { key: summaryKey.pullRequest(repoPath), request: { kind: 'pullRequest', repoPath }, reading: readingText("the branch's commits") };
+  const place: SummaryPlace = { key: summaryKey.unpushed(repoPath), request: { kind: 'unpushed', repoPath }, reading: readingCommits(ahead) };
   return (
     <div className="file-group" data-testid="unpushed-group">
       <GroupHead title="UNPUSHED" count={ahead} collapsed={collapsed} onToggle={toggle}>
-        {summaries && <SummarySpark place={place} title="Draft a pull request" testId="draft-pull-request" />}
+        {summaries && <SummarySpark place={place} title="Summarize the unpushed commits" testId="summarize-unpushed" />}
       </GroupHead>
-      {summaries && (
-        <PlaceCard
-          place={place}
-          label="PULL REQUEST"
-          testId="pull-request-draft"
-          againLabel="Draft again"
-          closeLabel="Close the draft"
-          body={(done) => <PullRequestBody title={done.title ?? ''} body={done.text} />}
-          actions={(done) => <PullRequestActions done={done} onOpen={onOpenPullRequest} busy={busy} />}
-        />
-      )}
+      {summaries && <PlaceCard place={place} label="SUMMARY" testId="unpushed-summary" />}
       {!collapsed &&
         list?.commits.map((commit, index) => (
           <CommitRow key={commit.oid} testId="unpushed-row" commit={commit} meta={commit.short} selected={commit.oid === selectedOid} onOpen={onOpen}>

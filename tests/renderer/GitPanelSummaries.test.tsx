@@ -125,22 +125,19 @@ describe('Claude summaries in the Git tab', () => {
     expect(within(screen.getByTestId('message-problem')).getByText('Claude Code has reached its 5-hour limit.')).toBeTruthy();
   });
 
-  it('UNPUSHED: drafts a pull request; Copy, and Push and open on GitHub with the text filled in', async () => {
-    const onOpenPullRequest = vi.fn();
-    const writeText = vi.fn(async () => undefined);
-    Object.assign(navigator, { clipboard: { writeText } });
-    renderRepo(repo({ ahead: 2 }), { onOpenPullRequest });
+  it('UNPUSHED: the sparkle sums up the commits not pushed yet, like INCOMING; no pull request', async () => {
+    renderRepo(repo({ ahead: 2 }));
     const settle = answer();
-    fireEvent.click(screen.getByTestId('draft-pull-request'));
-    expect(bridge.edi.summarize).toHaveBeenCalledWith(expect.any(Number), { kind: 'pullRequest', repoPath: '/w/quizei-app' });
-    await settle(ok('## Summary\n- Adds RankBadge.', { title: 'Show the weekly rank badge', compareUrl: 'https://github.com/emir/quizei-app/compare/main...feat/rank-badge' }));
-    const card = screen.getByTestId('pull-request-draft');
-    expect(within(card).getByText('Show the weekly rank badge')).toBeTruthy();
-    expect(within(card).getByText(/## Summary/)).toBeTruthy();
-    fireEvent.click(within(card).getByTestId('copy-pull-request'));
-    expect(writeText).toHaveBeenCalledWith('Show the weekly rank badge\n\n## Summary\n- Adds RankBadge.');
-    fireEvent.click(within(card).getByTestId('open-pull-request'));
-    expect(onOpenPullRequest).toHaveBeenCalledWith('/w/quizei-app', expect.stringMatching(/compare\/main\.\.\.feat\/rank-badge\?expand=1&title=Show%20the%20weekly%20rank%20badge&body=/));
+    fireEvent.click(screen.getByTestId('summarize-unpushed'));
+    expect(screen.getByTestId('summarize-unpushed').getAttribute('title')).toBe('Stop Claude Code');
+    expect(bridge.edi.summarize).toHaveBeenCalledWith(expect.any(Number), { kind: 'unpushed', repoPath: '/w/quizei-app' });
+    expect(within(screen.getByTestId('unpushed-summary')).getByText('Claude Code is reading 2 commits…')).toBeTruthy();
+    await settle(ok('- **Rozet:** Sıralama ekranına haftalık sıra rozeti eklendi.', { about: '2 commits' }));
+    const card = screen.getByTestId('unpushed-summary');
+    expect(within(card).getByText('SUMMARY')).toBeTruthy();
+    expect(within(card).getByText('Rozet:').tagName).toBe('STRONG');
+    expect(within(card).getByText('Claude Code · 2 commits · just now')).toBeTruthy();
+    expect(within(card).queryByText(/GitHub/)).toBeNull();
   });
 
   it('a stash: one line on hover, which can become its name', async () => {
