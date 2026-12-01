@@ -81,6 +81,13 @@ macOS only for now. Electron, React, xterm.js and node-pty.
   line shows who changed it last; clicking that opens the commit. If an agent changes the file under
   unsaved edits, a bar offers "Load disk version" or "Keep mine"; closing an edited tab, quitting
   or switching folders asks first. Images and videos open as a preview. Other files over 1 MB and binary files are not shown.
+- **Go to.** In a TypeScript, JavaScript or Svelte file, ⌘-click an import's path to open its file, or a
+  name it imports (where it is imported or used, `ns.name` too) to open the file where it is exported, at
+  that line; a name declared in the same file goes to its declaration. Holding ⌘ underlines it and shows
+  its code; F12 and Peek work too. The file stays open in its tab. Imports are found as TypeScript finds
+  them: relative paths with or without an extension, a folder's index, tsconfig/jsconfig `paths`,
+  SvelteKit's `$lib`, and packages in node_modules (their types, or DefinitelyTyped's). It goes by the
+  text, not by types: `export * from` is followed a few files deep, another object's member isn't.
 - **Quick open.** ⌘P finds a file by its name or path in every repository of the project, grouped by
   repository with the best match first; files ignored by git are left out. The arrow keys move, Enter
   opens the file (⌘Enter keeps it in a tab); with nothing typed it lists the files opened last.
@@ -245,7 +252,9 @@ preferences:
   discovered repository; the main process resolves symlinks and refuses anything that leads
   outside it or into any `.git` folder. Viewing never writes; creating, renaming and trashing
   go through the same check. A commit is named by its hex id
-  and must resolve to a commit in that repository before Git reads it.
+  and must resolve to a commit in that repository before Git reads it. ⌘-click follows an import only
+  to a file inside the repository, links resolved, and reads only the tsconfig and package.json files
+  on the way; nothing is run.
 - **Projects touch only edi's own files.** The page names a project by its id; only the main
   process turns it into a folder. Removing a project from the list, after asking, only forgets
   it: the folder and its repositories stay as they are. A logo is a copy edi keeps in its own

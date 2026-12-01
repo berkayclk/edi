@@ -6,6 +6,7 @@ import { useApp } from '../store';
 import type { EditState } from './editSession';
 import { MAX_LINES, lineChanges } from './editor/lineChanges';
 import { lineNote } from './editor/lineNote';
+import type { GoToTarget } from './editor/goTo';
 import type { EditorHandle } from './editor/monaco';
 import { type EditEntry, editEntry, ensureEditEntry } from './editor/registry';
 import { FilePane, fileInfo } from './FilePane';
@@ -36,7 +37,7 @@ export const loadMonaco = () => (monacoModule ??= import('./editor/monaco'));
 const noSubscribe = () => () => undefined;
 
 /** The file's editing state: created once Monaco has loaded and the text has arrived. */
-function useEditEntry(id: string, path: string, text: string | null): { entry: EditEntry | null; monaco: MonacoModule | null } {
+function useEditEntry(id: string, repoPath: string, path: string, text: string | null): { entry: EditEntry | null; monaco: MonacoModule | null } {
   const [loaded, setLoaded] = useState<{ entry: EditEntry; monaco: MonacoModule } | null>(null);
   const hasText = text !== null;
   const textRef = useRef(text);
@@ -47,14 +48,14 @@ function useEditEntry(id: string, path: string, text: string | null): { entry: E
     void loadMonaco()
       .then(async (monaco) => {
         const initial = textRef.current ?? '';
-        const entry = editEntry(id) ?? (await ensureEditEntry(id, () => monaco.createDocument(initial, path), initial));
+        const entry = editEntry(id) ?? (await ensureEditEntry(id, () => monaco.createDocument(initial, path, { repoPath, path }), initial));
         if (current) setLoaded({ entry, monaco });
       })
       .catch(() => undefined); // Monaco failed to load: the read-only lines stay.
     return () => {
       current = false;
     };
-  }, [id, path, hasText]);
+  }, [id, repoPath, path, hasText]);
   return loaded ? { entry: loaded.entry, monaco: loaded.monaco } : { entry: null, monaco: null };
 }
 
@@ -79,14 +80,22 @@ type Blame = Extract<BlameResult, { ok: true }>;
 function EditorHost({ entry, monaco, repoPath, path, headOid, onSave, onOpenCommit }: EditorHostProps) {
   const element = useRef<HTMLDivElement>(null);
   const [handle, setHandle] = useState<EditorHandle | null>(null);
-  const callbacks = useRef<{ onSave(): void; onOpenCommit(oid: string): void; cursorLine(): void; noteClick(): void }>({
+  const callbacks = useRef<{ onSave(): void; onOpenCommit(oid: string): void; cursorLine(): void; noteClick(): void; goTo(target: GoToTarget): void }>({
     onSave,
     onOpenCommit,
     cursorLine: () => undefined,
     noteClick: () => undefined,
+    goTo: () => undefined,
   });
   callbacks.current.onSave = onSave;
   callbacks.current.onOpenCommit = onOpenCommit;
+  // ⌘-click into another file: this file keeps its tab, the other opens in the preview tab at the place.
+  callbacks.current.goTo = (target) => {
+    const app = useApp.getState();
+    app.pinCenterTab(tabId({ kind: 'file', repoPath, path }));
+    app.openInCenter({ kind: 'file', repoPath: target.repoPath, path: target.path }, false);
+    app.revealInFile({ repoPath: target.repoPath, path: target.path, line: target.line, column: target.column, length: target.length });
+  };
 
   useEffect(() => {
     const mounted = monaco.mountEditor(element.current!, entry.doc, {
@@ -95,6 +104,7 @@ function EditorHost({ entry, monaco, repoPath, path, headOid, onSave, onOpenComm
       onLeave: (viewState) => (entry.viewState = viewState),
       onCursorLine: () => callbacks.current.cursorLine(),
       onNoteClick: () => callbacks.current.noteClick(),
+      onGoTo: (target) => callbacks.current.goTo(target),
     });
     setHandle(mounted);
     return () => {
@@ -203,7 +213,7 @@ export function FileView({ repo, path }: { repo: RepoView; path: string }) {
   // The text is split to count lines: only when the data changes.
   const info = useMemo(() => fileInfo(path, data), [path, data]);
   const id = tabId({ kind: 'file', repoPath: repo.path, path });
-  const { entry, monaco } = useEditEntry(id, path, text);
+  const { entry, monaco } = useEditEntry(id, repo.path, path, text);
   const session = entry?.session ?? null;
   const subscribe = useCallback((listener: () => void) => (session ? session.subscribe(listener) : () => undefined), [session]);
   const edit: EditState | null = useSyncExternalStore(session ? subscribe : noSubscribe, () => session?.state ?? null);
