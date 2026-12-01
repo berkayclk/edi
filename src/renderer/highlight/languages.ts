@@ -33,6 +33,7 @@ const BY_EXTENSION: Record<string, Language> = {
   scss: lang('scss', 'SCSS'),
   html: lang('html', 'HTML'),
   htm: lang('html', 'HTML'),
+  svelte: lang('svelte', 'Svelte'),
   md: lang('markdown', 'Markdown'),
   mdx: lang('mdx', 'MDX'),
   yml: YAML,
@@ -89,6 +90,15 @@ export function languageOf(path: string): Language | null {
 
 type Loader = () => Promise<{ default: unknown }>;
 
+/**
+ * Svelte's grammar brings JavaScript, TypeScript and CSS for its `<script>` and `<style>`; SCSS comes along
+ * for `<style lang="scss">`, which the grammar colors only when that language is loaded.
+ */
+async function svelte(): Promise<{ default: unknown }> {
+  const [scss, own] = await Promise.all([import('shiki/langs/scss.mjs'), import('shiki/langs/svelte.mjs')]);
+  return { default: [...scss.default, ...own.default] };
+}
+
 /** Languages load on first use; each is bundled as a separate chunk. */
 export const LOADERS: Record<string, Loader> = {
   typescript: () => import('shiki/langs/typescript.mjs'),
@@ -100,6 +110,7 @@ export const LOADERS: Record<string, Loader> = {
   css: () => import('shiki/langs/css.mjs'),
   scss: () => import('shiki/langs/scss.mjs'),
   html: () => import('shiki/langs/html.mjs'),
+  svelte,
   markdown: () => import('shiki/langs/markdown.mjs'),
   mdx: () => import('shiki/langs/mdx.mjs'),
   yaml: () => import('shiki/langs/yaml.mjs'),

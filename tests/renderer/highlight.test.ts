@@ -32,6 +32,31 @@ describe('highlightLines', () => {
     expect((await highlightLines('{ "a": 1 }', 'a.json'))!.map(text)).toEqual(['{ "a": 1 }']);
   });
 
+  it('colors a Svelte component: its TypeScript, its markup and blocks, and its SCSS', async () => {
+    const source = [
+      '<script lang="ts">',
+      "  import { onMount } from 'svelte';",
+      '  let count: number = 0;',
+      '</script>',
+      '<button on:click={() => count += 1}>',
+      '  {#if count > 0}{count}{/if}',
+      '</button>',
+      '<style lang="scss">',
+      '  .counter { &:hover { opacity: 0.8; } }',
+      '</style>',
+    ].join('\n');
+    const lines = (await highlightLines(source, 'src/lib/Counter.svelte'))!;
+    expect(lines.map(text)).toEqual(source.split('\n'));
+    const color = (line: number, part: string) => lines[line]!.find((token) => token.text.includes(part))!.color.toLowerCase();
+    const plain = '#abb2bf';
+    expect(color(1, 'import')).toBe('#c678dd');
+    expect(color(1, "'svelte'")).toBe('#98c379');
+    expect(color(2, 'number')).not.toBe(plain);
+    expect(color(4, 'button')).not.toBe(plain);
+    expect(color(5, 'if')).toBe('#c678dd');
+    expect(color(8, '.counter')).not.toBe(plain);
+  });
+
   it('null for an unknown language', async () => {
     expect(await highlightLines('x', 'a.xyz')).toBeNull();
     expect(await highlightLines('x', 'LICENSE')).toBeNull();

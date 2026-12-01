@@ -15,6 +15,7 @@ describe('languageOf', () => {
       ['a.css', 'css', 'CSS'],
       ['a.scss', 'scss', 'SCSS'],
       ['index.html', 'html', 'HTML'],
+      ['src/lib/Counter.svelte', 'svelte', 'Svelte'],
       ['README.md', 'markdown', 'Markdown'],
       ['a.mdx', 'mdx', 'MDX'],
       ['ci.yml', 'yaml', 'YAML'],
