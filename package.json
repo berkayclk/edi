@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.renderer.json",
     "icon": "electron scripts/make-icon.mjs",
     "dist": "node scripts/dist.mjs",
-    "e2e:dist": "playwright test -c playwright.dist.config.ts"
+    "e2e:dist": "playwright test -c playwright.dist.config.ts",
+    "screenshots": "vite build && node scripts/screenshots/shoot.mjs"
   },
   "dependencies": {
     "@shikijs/monaco": "4.6.0",
