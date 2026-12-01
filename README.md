@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.png" alt="edi with a project open: terminals on the left, a Svelte file's change in the middle, every repository's branch and changes on the right">
+  <img src="docs/images/hero.png" alt="edi with the Quizei project open: terminals on the left, a React Native component's change in the middle, every repository's branch and changes on the right">
 </p>
 
 You open a project — a folder with a name, a logo and its links — run your shells and Claude Code
@@ -139,7 +139,7 @@ account and no tools; see [Safety rules](#safety-rules).
 ## The center panel
 
 <p align="center">
-  <img src="docs/images/diff.png" alt="A Svelte component's change side by side, with syntax colors">
+  <img src="docs/images/diff.png" alt="A React Native component's change side by side, with syntax colors">
 </p>
 
 The center panel is closed until you open something. Clicking a changed file in the Git tab shows its whole change
@@ -194,7 +194,7 @@ the best match first; files ignored by git are left out. The arrow keys move, En
 ## Search
 
 <p align="center">
-  <img src="docs/images/search.png" width="440" alt="The Search tab: a word found in two files, with each replacement shown before it is made">
+  <img src="docs/images/search.png" width="440" alt="The Search tab: a word found in three files, with each replacement shown before it is made">
 </p>
 
 The Search tab finds text in every repository's files (those git lists; ignored ones are left out), as
@@ -331,10 +331,11 @@ npm run screenshots
 ```
 
 The pictures in this README come from `npm run screenshots`. It builds the page and drives it in
-Chromium (`npx playwright install chromium` once) with a made-up project, Atlas:
-`scripts/screenshots/bridge.js` stands in for the main process with its repositories, commits and Claude
-summaries, so no real repository, terminal or Claude Code is involved. GIFs need ffmpeg and come out
-smaller with ImageMagick. `npm run screenshots -- git history` takes only those scenes.
+Chromium (`npx playwright install chromium` once) with a demo of the Quizei project:
+`scripts/screenshots/bridge.js` stands in for the main process with Quizei's repositories and made-up
+commits, people, code and Claude summaries, so no real repository, terminal or Claude Code is
+involved. GIFs need ffmpeg and come out smaller with ImageMagick. `npm run screenshots -- git history`
+takes only those scenes.
 
 ## Safety rules
 

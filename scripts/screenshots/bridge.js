@@ -1,200 +1,260 @@
-// A stand-in for the preload bridge with a made-up project, so the built page renders in a plain browser for
-// the README's screenshots (see shoot.mjs). Nothing here is real: the people, repositories and code are invented.
+// A stand-in for the preload bridge with a demo of the Quizei project, so the built page renders in a plain browser
+// for the README's screenshots (see shoot.mjs). The repositories are named after Quizei's; the people, commits and
+// code are made up.
 (() => {
   const now = Date.now();
   const M = 60_000;
   const H = 60 * M;
   const D = 24 * H;
   const home = '/Users/demo';
-  const dir = `${home}/code/atlas`;
+  const dir = `${home}/code/quizei`;
   const at = (name) => `${dir}/${name}`;
   const people = {
-    deniz: ['Deniz Kaya', 'deniz@atlas.example'],
-    mert: ['Mert Aydın', 'mert@atlas.example'],
-    ece: ['Ece Demir', 'ece@atlas.example'],
-    you: ['Demo User', 'demo@atlas.example'],
+    deniz: ['Deniz Kaya', 'deniz@quizei.example'],
+    mert: ['Mert Aydın', 'mert@quizei.example'],
+    ece: ['Ece Demir', 'ece@quizei.example'],
+    you: ['Demo User', 'demo@quizei.example'],
   };
 
   // ── Files: as committed (HEAD) and as they are now ────────────────────────────────────────────────
-  const FORMAT_HEAD = `// Formatting helpers shared by the storefront.
+  const SCORE_V1 = `// Score helpers shared by the game screens.
 
-export function money(amount: number, currency = 'EUR'): string {
-  return new Intl.NumberFormat('en', { style: 'currency', currency }).format(amount);
+/** Points for a round: 10 for each correct answer, minus the hints used. */
+export function points(correct: number, hints: number): number {
+  return Math.max(0, correct * 10 - hints * 5);
+}
+`;
+  const SCORE_HEAD = `${SCORE_V1}
+export function percent(value: number): string {
+  return \`\${Math.round(value * 100)}%\`;
+}
+`;
+  const SCORE_NOW = `${SCORE_V1}
+/** The medal for a place in the ranking: the top three get one. */
+export function tierOf(place: number): 'gold' | 'silver' | 'bronze' | null {
+  return place === 1 ? 'gold' : place === 2 ? 'silver' : place === 3 ? 'bronze' : null;
 }
 
 export function percent(value: number): string {
   return \`\${Math.round(value * 100)}%\`;
 }
 `;
-  const FORMAT_NOW = `// Formatting helpers shared by the storefront.
+  const BADGE_HEAD = `import { StyleSheet, Text, View } from 'react-native';
+import { percent } from '@/lib/score';
 
-export function money(amount: number, currency = 'EUR'): string {
-  return new Intl.NumberFormat('en', { style: 'currency', currency }).format(amount);
+type Props = { place: number; accuracy: number };
+
+export function RankBadge({ place, accuracy }: Props) {
+  return (
+    <View style={styles.badge}>
+      <Text style={styles.place}>#{place}</Text>
+      <Text style={styles.accuracy}>{percent(accuracy)}</Text>
+    </View>
+  );
 }
 
-/** The price after a discount, never below zero. */
-export function discounted(amount: number, off: number): number {
-  return Math.max(0, amount - amount * off);
-}
-
-export function percent(value: number): string {
-  return \`\${Math.round(value * 100)}%\`;
-}
-`;
-  const TAG_HEAD = `<script lang="ts">
-  import { money } from '$lib/format';
-
-  export let amount: number;
-  export let currency = 'EUR';
-</script>
-
-<span class="price">{money(amount, currency)}</span>
-
-<style>
-  .price {
-    font-weight: 600;
-  }
-</style>
-`;
-  const TAG_NOW = `<script lang="ts">
-  import { discounted, money, percent } from '$lib/format';
-
-  export let amount: number;
-  export let currency = 'EUR';
-  export let off = 0;
-
-  $: final = discounted(amount, off);
-</script>
-
-<span class="price" class:sale={off > 0}>
-  {#if off > 0}
-    <s>{money(amount, currency)}</s>
-    {money(final, currency)} <em>-{percent(off)}</em>
-  {:else}
-    {money(amount, currency)}
-  {/if}
-</span>
-
-<style>
-  .price {
-    font-weight: 600;
-  }
-  .sale em {
-    color: #e06c75;
-  }
-</style>
-`;
-  const TAG_TEST = `import { render } from '@testing-library/svelte';
-import { expect, it } from 'vitest';
-import PriceTag from './PriceTag.svelte';
-
-it('shows the old price struck through on sale', () => {
-  const { container } = render(PriceTag, { amount: 40, off: 0.25 });
-  expect(container.querySelector('s')?.textContent).toBe('€40.00');
+const styles = StyleSheet.create({
+  badge: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  place: { fontWeight: '700' },
+  accuracy: { opacity: 0.6 },
 });
 `;
-  const PAGE = `<script lang="ts">
-  import PriceTag from '$lib/components/PriceTag.svelte';
-  import { cart } from '$lib/stores/cart';
-  import type { PageData } from './$types';
+  const BADGE_NOW = `import { StyleSheet, Text, View } from 'react-native';
+import { percent, tierOf } from '@/lib/score';
+import { Medal } from './Medal';
 
-  export let data: PageData;
-</script>
+type Props = { place: number; accuracy: number };
 
-<h1>{data.product.name}</h1>
-<PriceTag amount={data.product.price} off={data.product.discount} />
-<button on:click={() => cart.add(data.product)}>Add to cart</button>
-`;
-  const CART = `import { writable } from 'svelte/store';
-import type { Product } from '$lib/types';
-
-function createCart() {
-  const { subscribe, update } = writable<Product[]>([]);
-  return {
-    subscribe,
-    add: (product: Product) => update((items) => [...items, product]),
-    clear: () => update(() => []),
-  };
+export function RankBadge({ place, accuracy }: Props) {
+  const tier = tierOf(place);
+  return (
+    <View style={[styles.badge, tier && styles[tier]]}>
+      {tier ? (
+        <Medal tier={tier} />
+      ) : (
+        <Text style={styles.place}>#{place}</Text>
+      )}
+      <Text style={styles.accuracy}>{percent(accuracy)}</Text>
+    </View>
+  );
 }
 
-export const cart = createCart();
+const styles = StyleSheet.create({
+  badge: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  place: { fontWeight: '700' },
+  accuracy: { opacity: 0.6 },
+  gold: { backgroundColor: '#f5c542' },
+  silver: { backgroundColor: '#c0c6cf' },
+  bronze: { backgroundColor: '#d08b5b' },
+});
 `;
-  const RATE = `import type { FastifyInstance } from 'fastify';
+  const BADGE_TEST = `import { render, screen } from '@testing-library/react-native';
+import { RankBadge } from './RankBadge';
 
-/** Logins allowed per address in a window. */
-export const LOGIN_LIMIT = 5;
+it('gives the winner a gold medal', () => {
+  render(<RankBadge place={1} accuracy={0.9} />);
+  expect(screen.getByLabelText('gold medal')).toBeTruthy();
+});
+`;
+  const MEDAL = `import { Image } from 'react-native';
 
-export async function rateLimits(app: FastifyInstance) {
-  await app.register(import('@fastify/rate-limit'), {
-    max: LOGIN_LIMIT,
-    timeWindow: '1 minute',
-  });
+const SOURCES = {
+  gold: require('../../assets/medals/gold.png'),
+  silver: require('../../assets/medals/silver.png'),
+  bronze: require('../../assets/medals/bronze.png'),
+};
+
+export function Medal({ tier }: { tier: keyof typeof SOURCES }) {
+  return <Image source={SOURCES[tier]} accessibilityLabel={\`\${tier} medal\`} />;
 }
 `;
-  const ORDERS = `export interface Order {
-  id: string;
-  /** The total in cents, so it never drifts. */
-  totalCents: number;
-}
+  const RANKING_SCREEN = `import { FlatList } from 'react-native';
+import { RankBadge } from '@/components/RankBadge';
+import { useRanking } from '@/hooks/useRanking';
 
-export function orderTotal(lines: { priceCents: number; quantity: number }[]): number {
-  return lines.reduce((sum, line) => sum + line.priceCents * line.quantity, 0);
-}
-`;
-  const QUEUE = `import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const KEY = 'sync-queue';
-
-/** Changes made offline, sent once the phone is back online. */
-export async function enqueue(change: unknown) {
-  const queued = JSON.parse((await AsyncStorage.getItem(KEY)) ?? '[]');
-  await AsyncStorage.setItem(KEY, JSON.stringify([...queued, change]));
+export function RankingScreen() {
+  const { players } = useRanking();
+  return (
+    <FlatList
+      data={players}
+      keyExtractor={(player) => player.id}
+      renderItem={({ item }) => <RankBadge place={item.place} accuracy={item.accuracy} />}
+    />
+  );
 }
 `;
+  const PLAY_SCREEN = `import { Text, View } from 'react-native';
+import { percent } from '@/lib/score';
+import { useGame } from '@/hooks/useGame';
+
+export function PlayScreen() {
+  const { question, progress } = useGame();
+  return (
+    <View>
+      <Text>{question.text}</Text>
+      <Text>{percent(progress)} done</Text>
+    </View>
+  );
+}
+`;
+  const SCORING_HEAD = `import type { Answer } from '../models/answer.model';
+
+/** Points for one correct answer. */
+export const CORRECT = 10;
+
+export function scoreOf(answers: Answer[]): number {
+  return answers.filter((answer) => answer.correct).length * CORRECT;
+}
+`;
+  const SCORING_NOW = `import type { Answer } from '../models/answer.model';
+
+/** Points for one correct answer. */
+export const CORRECT = 10;
+/** Extra points for each answer in a streak, up to MAX_STREAK answers. */
+export const STREAK_BONUS = 2;
+export const MAX_STREAK = 5;
+
+export function scoreOf(answers: Answer[]): number {
+  let streak = 0;
+  return answers.reduce((total, answer) => {
+    streak = answer.correct ? streak + 1 : 0;
+    if (!answer.correct) return total;
+    return total + CORRECT + Math.min(streak, MAX_STREAK) * STREAK_BONUS;
+  }, 0);
+}
+`;
+  const RANKING_HEAD = `import type { Player } from '../models/user.model';
+
+/** Players by score, best first, each with a place. */
+export function rank(players: Player[]) {
+  return [...players]
+    .sort((a, b) => b.score - a.score)
+    .map((player, index) => ({ ...player, place: index + 1 }));
+}
+`;
+  const RANKING_NOW = `import type { Player } from '../models/user.model';
+
+/** Players by score, best first, each with a place; a tie shares one. */
+export function rank(players: Player[]) {
+  const sorted = [...players].sort((a, b) => b.score - a.score);
+  return sorted.map((player) => ({
+    ...player,
+    place: sorted.findIndex((other) => other.score === player.score) + 1,
+  }));
+}
+`;
+  const SHARE_HEAD = `import { shareLink } from './share-link';
+
+export function ShareCard({ score, quizId }: { score: number; quizId: string }) {
+  return (
+    <div className="share-card">
+      <p>I scored {score} on Quizei!</p>
+      <a href={shareLink(quizId)}>Play the same quiz</a>
+    </div>
+  );
+}
+`;
+  const SHARE_NOW = SHARE_HEAD.replace("from './share-link';", "from './share-link';\nimport { CopyButton } from '@/components/CopyButton';").replace(
+    '</a>\n',
+    '</a>\n      <CopyButton text={shareLink(quizId)} />\n',
+  );
 
   const FILES = {
-    'atlas-web': {
-      'src/lib/format.ts': [FORMAT_HEAD, FORMAT_NOW],
-      'src/lib/components/PriceTag.svelte': [TAG_HEAD, TAG_NOW],
-      'src/lib/components/PriceTag.test.ts': [null, TAG_TEST],
-      'src/lib/stores/cart.ts': CART,
-      'src/lib/types.ts': 'export interface Product {\n  id: string;\n  name: string;\n  price: number;\n  discount: number;\n}\n',
-      'src/routes/+layout.svelte': '<slot />\n',
-      'src/routes/products/[id]/+page.svelte': PAGE,
-      'src/routes/products/[id]/+page.ts': "export const load = async ({ params, fetch }) => ({ product: await (await fetch(`/api/products/${params.id}`)).json() });\n",
-      'src/app.css': ':root {\n  --price: #d97757;\n}\n',
-      'svelte.config.js': "import adapter from '@sveltejs/adapter-auto';\n\nexport default { kit: { adapter: adapter() } };\n",
-      'package.json': '{\n  "name": "atlas-web",\n  "private": true\n}\n',
-      'README.md': '# atlas-web\n\nThe storefront.\n',
+    'quizei-app': {
+      'src/lib/score.ts': [SCORE_HEAD, SCORE_NOW],
+      'src/components/RankBadge.tsx': [BADGE_HEAD, BADGE_NOW],
+      'src/components/RankBadge.test.tsx': [null, BADGE_TEST],
+      'src/components/Medal.tsx': MEDAL,
+      'src/screens/RankingScreen.tsx': RANKING_SCREEN,
+      'src/screens/PlayScreen.tsx': PLAY_SCREEN,
+      'src/hooks/useRanking.ts': "import { useQuery } from '@tanstack/react-query';\nimport { api } from '@/api/client';\n\nexport const useRanking = () => useQuery({ queryKey: ['ranking'], queryFn: api.ranking }).data ?? { players: [] };\n",
+      'src/hooks/useGame.ts': "export { useGame } from '@/store/game';\n",
+      'src/api/client.ts': "export const api = {\n  ranking: () => fetch('/api/ranking').then((response) => response.json()),\n};\n",
+      'src/api/models.ts': 'export interface Player {\n  id: string;\n  name: string;\n  score: number;\n  place: number;\n  accuracy: number;\n}\n',
+      'assets/medals/gold.png': '',
+      'assets/medals/silver.png': '',
+      'assets/medals/bronze.png': '',
+      'app.json': '{\n  "expo": { "name": "Quizei" }\n}\n',
+      'package.json': '{\n  "name": "quizei-app",\n  "private": true\n}\n',
+      'tsconfig.json': '{\n  "extends": "expo/tsconfig.base",\n  "compilerOptions": { "paths": { "@/*": ["./src/*"] } }\n}\n',
+      'README.md': '# quizei-app\n\nThe Quizei app for iOS and Android.\n',
     },
-    'atlas-api': {
-      'src/routes/auth.ts': "import { rateLimits } from '../plugins/rateLimits';\n",
-      'src/plugins/rateLimits.ts': RATE,
-      'src/orders/total.ts': ORDERS,
+    'quizei-backend': {
+      // As they are before a pull: the change to them is in the incoming commits.
+      'src/services/scoring.ts': SCORING_HEAD,
+      'src/routes/ranking.ts': RANKING_HEAD,
+      'src/models/user.model.ts': 'export interface Player {\n  id: string;\n  score: number;\n}\n',
+      'src/models/answer.model.ts': 'export interface Answer {\n  questionId: string;\n  correct: boolean;\n}\n',
       'src/server.ts': "import Fastify from 'fastify';\n\nconst app = Fastify();\nawait app.listen({ port: 4000 });\n",
-      'package.json': '{\n  "name": "atlas-api"\n}\n',
+      'prisma/schema.prisma': 'model Player {\n  id    String @id\n  score Int\n}\n',
+      'package.json': '{\n  "name": "quizei-backend"\n}\n',
     },
-    'atlas-admin': {
-      'src/pages/Orders.tsx': "export function Orders() {\n  return <OrdersTable />;\n}\n",
-      'src/components/OrdersTable.tsx': 'export function OrdersTable() {\n  return <table />;\n}\n',
-      'package.json': '{\n  "name": "atlas-admin"\n}\n',
+    'quizei-admin': {
+      'src/pages/Users.tsx': 'export function Users() {\n  return <UserTable />;\n}\n',
+      'src/pages/Questions.tsx': 'export function Questions() {\n  return <QuestionImport />;\n}\n',
+      'src/components/UserTable.tsx': 'export function UserTable() {\n  return <table />;\n}\n',
+      'package.json': '{\n  "name": "quizei-admin"\n}\n',
     },
-    'atlas-mobile': {
-      'app/sync/queue.ts': [QUEUE.replace("'sync-queue'", "'queue'"), QUEUE],
-      'app/screens/Cart.tsx': 'export function Cart() {\n  return null;\n}\n',
-      'app.json': '{\n  "expo": { "name": "Atlas" }\n}\n',
+    'quizei-frontend': {
+      'src/modules/share/share-card.tsx': [SHARE_HEAD, SHARE_NOW],
+      'src/modules/share/share-link.ts': "export const shareLink = (quizId: string) => `https://quizei.com/play/${quizId}`;\n",
+      'src/components/CopyButton.tsx': "export function CopyButton({ text }: { text: string }) {\n  return <button onClick={() => navigator.clipboard.writeText(text)}>Copy</button>;\n}\n",
+      'src/app/page.tsx': 'export default function Home() {\n  return <h1>Quizei</h1>;\n}\n',
+      'package.json': '{\n  "name": "quizei-frontend"\n}\n',
     },
-    'atlas-docs': {
-      'pricing.md': "# Pricing\n\nPrices are shown in the shopper's currency.\n",
-      'README.md': '# atlas-docs\n',
+    'quizei-marketing': {
+      'src/pages/index.astro': '<h1>Quizei</h1>\n',
+      'src/pages/press.astro': '<h1>Press</h1>\n',
+      'astro.config.mjs': "import { defineConfig } from 'astro/config';\n\nexport default defineConfig({});\n",
+      'package.json': '{\n  "name": "quizei-marketing"\n}\n',
     },
   };
   const IGNORED = {
-    'atlas-web': ['node_modules', '.svelte-kit', 'build'],
-    'atlas-api': ['node_modules', 'dist'],
-    'atlas-admin': ['node_modules', 'dist'],
-    'atlas-mobile': ['node_modules', '.expo'],
-    'atlas-docs': [],
+    'quizei-app': ['node_modules', '.expo', 'ios', 'android'],
+    'quizei-backend': ['node_modules', 'dist'],
+    'quizei-admin': ['node_modules', 'dist'],
+    'quizei-frontend': ['node_modules', '.next'],
+    'quizei-marketing': ['node_modules', 'dist'],
   };
   const textOf = (repo, path, version) => {
     const file = FILES[repo]?.[path];
@@ -249,15 +309,15 @@ export async function enqueue(change: unknown) {
   const status = (head, over = {}) => ({ head, headOid: 'a'.repeat(40), detached: false, unborn: false, upstream: `origin/${head}`, ahead: 0, behind: 0, stashes: 0, files: [], ...over });
   const repo = (name, st, over = {}) => ({ name, path: at(name), status: st, error: null, busy: null, claude: 0, hasRemote: true, ...over });
   const repos = [
-    repo('atlas-web', status('feat/price-tags', {
+    repo('quizei-app', status('feat/rank-badge', {
       ahead: 1,
       stashes: 2,
-      files: [change('src/lib/format.ts', 'M', '.'), change('src/lib/components/PriceTag.svelte', '.', 'M'), change('src/lib/components/PriceTag.test.ts', '?', '?', 'untracked')],
+      files: [change('src/lib/score.ts', 'M', '.'), change('src/components/RankBadge.tsx', '.', 'M'), change('src/components/RankBadge.test.tsx', '?', '?', 'untracked')],
     }), { claude: 1 }),
-    repo('atlas-api', status('main', { behind: 3 })),
-    repo('atlas-admin', status('main')),
-    repo('atlas-mobile', status('feat/offline-mode', { ahead: 2, files: [change('app/sync/queue.ts', '.', 'M')] })),
-    repo('atlas-docs', status('docs/pricing', { upstream: null, ahead: null, behind: null })),
+    repo('quizei-backend', status('main', { behind: 3 })),
+    repo('quizei-admin', status('main')),
+    repo('quizei-frontend', status('feat/share-card', { ahead: 2, files: [change('src/modules/share/share-card.tsx', '.', 'M')] })),
+    repo('quizei-marketing', status('feat/press-page', { upstream: null, ahead: null, behind: null })),
   ];
   const workspace = { dir, repos, ignored: 0, rootSessions: 0, refreshedAt: now };
 
@@ -274,51 +334,50 @@ export async function enqueue(change: unknown) {
   };
   const fileChange = (path, before, after, letter = 'M') => ({ path, origPath: null, letter, diff: makeDiff(before, after) });
 
-  const incomingApi = [
-    commit('atlas-api', 'Merge pull request #212 from mert/rate-limits', 'mert', 18 * M, {
+  const incomingBackend = [
+    commit('quizei-backend', 'Merge pull request #212 from mert/streak-bonus', 'mert', 18 * M, {
       parents: 2,
-      body: 'Rate-limit the login endpoint and keep order totals in cents.',
-      files: [fileChange('src/plugins/rateLimits.ts', null, RATE, 'A'), fileChange('src/orders/total.ts', ORDERS.replace('totalCents', 'total').replace(' * line.quantity', ' * line.quantity / 100'), ORDERS)],
+      body: 'A bonus for answer streaks, and a tie shares its place in the ranking.',
+      files: [fileChange('src/services/scoring.ts', SCORING_HEAD, SCORING_NOW), fileChange('src/routes/ranking.ts', RANKING_HEAD, RANKING_NOW)],
     }),
-    commit('atlas-api', 'feat(auth): rate-limit the login endpoint', 'mert', 3 * H, { files: [fileChange('src/plugins/rateLimits.ts', null, RATE, 'A')] }),
-    commit('atlas-api', 'fix(orders): keep the order total in cents', 'ece', 5 * H, {
-      files: [fileChange('src/orders/total.ts', ORDERS.replace('totalCents', 'total').replace(' * line.quantity', ' * line.quantity / 100'), ORDERS)],
-    }),
+    commit('quizei-backend', 'feat(scoring): a bonus for answer streaks', 'mert', 3 * H, { files: [fileChange('src/services/scoring.ts', SCORING_HEAD, SCORING_NOW)] }),
+    commit('quizei-backend', 'fix(ranking): a tie shares its place', 'ece', 5 * H, { files: [fileChange('src/routes/ranking.ts', RANKING_HEAD, RANKING_NOW)] }),
   ];
-  const unpushedWeb = [commit('atlas-web', 'test(pricing): cover the currency formats', 'you', 40 * M, { files: [fileChange('src/lib/format.test.ts', null, "it('formats euros', () => {});\n", 'A')] })];
-  const unpushedMobile = [
-    commit('atlas-mobile', 'feat(sync): queue changes made offline', 'you', 2 * H, { files: [fileChange('app/sync/queue.ts', null, QUEUE, 'A')] }),
-    commit('atlas-mobile', 'feat(cart): show the offline badge', 'you', 2.5 * H),
+  const unpushedApp = [commit('quizei-app', 'test(score): cover hints and the percent', 'you', 40 * M, { files: [fileChange('src/lib/score.test.ts', null, "it('never goes below zero', () => {});\n", 'A')] })];
+  const unpushedFrontend = [
+    commit('quizei-frontend', 'feat(share): a share card for results', 'you', 2 * H, { files: [fileChange('src/modules/share/share-card.tsx', null, SHARE_HEAD, 'A')] }),
+    commit('quizei-frontend', 'feat(share): copy the link in one tap', 'you', 2.5 * H),
   ];
   const LOGS = {
-    'atlas-web': [
-      ...unpushedWeb,
-      commit('atlas-web', 'feat(pricing): show prices in the shopper’s currency', 'deniz', 2 * D, {
-        body: 'Product pages read the currency from the shopper’s locale.',
-        files: [fileChange('src/lib/format.ts', FORMAT_HEAD.replace(", currency = 'EUR'", '').replace('{ style: \'currency\', currency }', "{ style: 'currency', currency: 'EUR' }"), FORMAT_HEAD)],
+    'quizei-app': [
+      ...unpushedApp,
+      commit('quizei-app', 'feat(results): show accuracy as a percent', 'deniz', 2 * D, {
+        body: 'The results screen shows how many answers were right, as a percent.',
+        files: [fileChange('src/lib/score.ts', SCORE_V1, SCORE_HEAD)],
       }),
-      commit('atlas-web', '1.14.0', 'deniz', 2 * D + 2 * H, { tags: ['v1.14.0'] }),
-      commit('atlas-web', 'fix(cart): keep the cart after a reload', 'ece', 3 * D),
-      commit('atlas-web', 'feat(products): product page with gallery', 'deniz', 5 * D),
+      commit('quizei-app', '2.3.0', 'deniz', 2 * D + 2 * H, { tags: ['v2.3.0'] }),
+      commit('quizei-app', 'feat(play): a hint costs 5 points', 'ece', 3 * D),
+      commit('quizei-app', 'feat(play): points for each correct answer', 'deniz', 5 * D),
     ],
-    'atlas-api': [
-      commit('atlas-api', '2.4.0', 'mert', 1 * D, { tags: ['v2.4.0'] }),
-      commit('atlas-api', 'feat(products): search by name and tag', 'mert', 1 * D + 3 * H),
-      commit('atlas-api', 'fix(auth): refresh tokens a minute early', 'ece', 4 * D),
+    'quizei-backend': [
+      commit('quizei-backend', '2.4.0', 'mert', 1 * D, { tags: ['v2.4.0'] }),
+      commit('quizei-backend', 'feat(questions): search questions by topic', 'mert', 1 * D + 3 * H),
+      commit('quizei-backend', 'fix(auth): refresh tokens a minute early', 'ece', 4 * D),
     ],
-    'atlas-admin': [
-      commit('atlas-admin', 'feat(orders): filter the orders table by status', 'ece', 30 * M),
-      commit('atlas-admin', 'Merge pull request #48 from ece/orders-export', 'ece', 1 * D, { parents: 2 }),
-      commit('atlas-admin', 'feat(orders): export orders as CSV', 'ece', 1 * D + 2 * H),
+    'quizei-admin': [
+      commit('quizei-admin', 'feat(users): filter the users table by country', 'ece', 30 * M),
+      commit('quizei-admin', 'Merge pull request #48 from ece/question-import', 'ece', 1 * D, { parents: 2 }),
+      commit('quizei-admin', 'feat(questions): import questions from a CSV', 'ece', 1 * D + 2 * H),
     ],
-    'atlas-mobile': [...unpushedMobile, commit('atlas-mobile', 'fix(cart): round prices like the web', 'deniz', 6 * H)],
-    'atlas-docs': [commit('atlas-docs', 'docs(pricing): how discounts show', 'you', 50 * M)],
+    'quizei-frontend': [...unpushedFrontend, commit('quizei-frontend', 'fix(results): round the accuracy like the app', 'deniz', 6 * H)],
+    'quizei-marketing': [commit('quizei-marketing', 'feat(press): a press page with the logo kit', 'you', 50 * M)],
   };
   const STASHES = [
-    { oid: 'd'.repeat(40), index: 0, subject: 'WIP on feat/price-tags: 3c0ffee feat(pricing): sale badge', message: null, branch: 'feat/price-tags', baseSubject: 'feat(pricing): sale badge', date: now - 1 * D, untracked: false },
-    { oid: 'e'.repeat(40), index: 1, subject: 'On main: try a lighter price font', message: 'try a lighter price font', branch: 'main', baseSubject: null, date: now - 6 * D, untracked: false },
+    { oid: 'd'.repeat(40), index: 0, subject: 'WIP on feat/rank-badge: 3c0ffee feat(ranking): medal colors', message: null, branch: 'feat/rank-badge', baseSubject: 'feat(ranking): medal colors', date: now - 1 * D, untracked: false },
+    { oid: 'e'.repeat(40), index: 1, subject: 'On main: try a bigger timer', message: 'try a bigger timer', branch: 'main', baseSubject: null, date: now - 6 * D, untracked: false },
   ];
-  const blameCommit = LOGS['atlas-web'][1];
+  /** Who changed a file's lines last, for the editor: the repository's latest commit that is pushed and isn't a version. */
+  const blameOf = (name) => (LOGS[name] ?? []).find((c) => c.tags.length === 0 && !unpushedOf(at(name)).includes(c)) ?? LOGS['quizei-app'][1];
 
   // ── Projects ─────────────────────────────────────────────────────────────────────────────────────
   const project = (id, name, color, opened, repoCount, links = [], over = {}) => ({
@@ -337,42 +396,45 @@ export async function enqueue(change: unknown) {
     ...over,
   });
   const snippets = [
-    { id: 's1', name: 'Install everything', group: '', where: '', command: 'for repo in atlas-*; do (cd "$repo" && npm install); done', ask: false },
-    { id: 's2', name: 'Web: dev server', group: 'Dev', where: 'atlas-web', command: 'npm run dev', ask: false },
-    { id: 's3', name: 'API: dev server', group: 'Dev', where: 'atlas-api', command: 'npm run dev', ask: false },
-    { id: 's4', name: 'Mobile: start Expo', group: 'Dev', where: 'atlas-mobile', command: 'npx expo start', ask: false },
-    { id: 's5', name: 'Migrate', group: 'Database', where: 'atlas-api', command: 'npx prisma migrate dev', ask: false },
-    { id: 's6', name: 'Seed demo data', group: 'Database', where: 'atlas-api', command: 'npm run db:seed', ask: false },
-    { id: 's7', name: 'Deploy docs', group: 'Release', where: 'atlas-docs', command: 'npm run build && npx wrangler pages deploy dist', ask: true },
+    { id: 's1', name: 'Install everything', group: '', where: '', command: 'for repo in quizei-*; do (cd "$repo" && npm install); done', ask: false },
+    { id: 's2', name: 'App: start Expo', group: 'Dev', where: 'quizei-app', command: 'npx expo start --clear', ask: false },
+    { id: 's3', name: 'Web: dev server', group: 'Dev', where: 'quizei-frontend', command: 'npm run dev', ask: false },
+    { id: 's4', name: 'Backend: dev server', group: 'Dev', where: 'quizei-backend', command: 'npm run dev', ask: false },
+    { id: 's5', name: 'Migrate', group: 'Database', where: 'quizei-backend', command: 'npx prisma migrate dev', ask: false },
+    { id: 's6', name: 'Seed test data', group: 'Database', where: 'quizei-backend', command: 'npm run db:seed -- --users 50', ask: false },
+    { id: 's7', name: 'Deploy marketing site', group: 'Release', where: 'quizei-marketing', command: 'npm run build && npx wrangler pages deploy dist', ask: true },
   ];
   const projects = [
-    project('atlas', 'Atlas', 'purple', 0, 5, [{ url: 'https://atlas.example/', label: '' }, { url: 'https://admin.atlas.example/', label: 'Admin' }], { dir, snippets, open: true }),
-    project('lumen', 'Lumen', 'orange', 1 * D, 3, [{ url: 'https://lumen.example/', label: '' }]),
-    project('harbor', 'Harbor', 'blue', 3 * D, 2, [{ url: 'https://harbor.example/', label: '' }]),
+    project('quizei', 'Quizei', 'purple', 0, 5, [{ url: 'https://quizei.com/', label: '' }, { url: 'https://quizei.com/admin', label: 'Admin' }], { dir, snippets, open: true }),
+    project('atlas', 'Atlas', 'blue', 1 * D, 3, [{ url: 'https://atlas.example/', label: '' }]),
+    project('lumen', 'Lumen', 'orange', 3 * D, 2, [{ url: 'https://lumen.example/', label: '' }]),
     project('fieldnotes', 'Field Notes', 'green', 8 * D, 1),
     project('kite', 'Kite', 'cyan', 20 * D, 4, [{ url: 'https://kite.example/', label: '' }]),
-    project('quarry', 'Quarry', 'gray', 45 * D, 2),
+    project('harbor', 'Harbor', 'gray', 45 * D, 2, [{ url: 'https://harbor.example/', label: '' }]),
   ];
 
   // ── Claude summaries (edi writes them in Turkish; a commit message follows the repository) ─────────
+  const changed = repos[0].status.files.map((file) => makeDiff(textOf('quizei-app', file.path, 'head'), textOf('quizei-app', file.path, 'now')));
+  const changedLines = changed.reduce((sum, diff) => sum + diff.added + diff.removed, 0);
   const SUMMARIES = {
-    incoming: { about: '3 commits', text: "- **Giriş sınırı:** Giriş uç noktası artık adres başına dakikada 5 denemeyle sınırlı (`LOGIN_LIMIT`).\n- **Sipariş toplamı:** Toplamlar artık kuruş olarak tutuluyor; yuvarlama farkları kalmıyor.\n- Mert'in #212 numaralı PR'ı bu ikisini `main`'e birleştiriyor; çektikten sonra çalıştırman gereken bir migrasyon yok." },
-    changes: { about: '3 files, 31 lines', text: '- **İndirim:** `PriceTag` indirimli fiyatı gösteriyor; eski fiyatın üstü çiziliyor ve indirim oranı yanında yazıyor.\n- `format.ts`’e sıfırın altına düşmeyen `discounted` yardımcısı eklendi.\n- Yeni bir test, indirimde eski fiyatın üstünün çizildiğini kontrol ediyor.' },
-    message: { about: '3 files, 31 lines', text: 'feat(pricing): show discounted prices\n\nPriceTag strikes through the old price\nand shows the discount beside the new one.\nformat.ts gets a discounted() helper.' },
-    unpushed: { about: '1 commit', text: '- **Testler:** Para birimi biçimleri için testler eklendi; euro ve dolar biçimleri kontrol ediliyor.' },
-    stash: { about: '1 file', text: 'İndirim rozeti denemesi: rozet fiyatın üstünde, renk henüz son hâlinde değil' },
-    commit: { about: '2 commits, 2 files', text: 'Bu birleştirme, Mert’in giriş sınırını ve Ece’nin sipariş toplamı düzeltmesini `main`’e getiriyor. Giriş uç noktası artık adres başına dakikada beş denemeyle sınırlı; sipariş toplamları kuruş olarak tutuluyor, böylece yuvarlama farkı birikmiyor.\n\n**Dikkat:** `orderTotal` artık kuruş döndürüyor; onu doğrudan gösteren bir ekran varsa 100’e bölmesi gerekir.' },
-    day: { about: '5 commits in 4 repositories', text: '- **atlas-web:** Para birimi biçimleri için testler eklendi, henüz gönderilmedi.\n- **atlas-api:** Giriş uç noktasına sınır geldi; sipariş toplamları kuruşa geçti (Mert’in #212 PR’ı).\n- **atlas-admin:** Siparişler tablosu duruma göre süzülebiliyor.\n- **atlas-docs:** İndirimlerin nasıl göründüğü yazıldı.' },
+    incoming: { about: '3 commits', text: "- **Seri bonusu:** Üst üste doğru cevaplar artık soru başına 2 puan ek getiriyor, en fazla 5 seriye kadar (`STREAK_BONUS`).\n- **Sıralama:** Aynı puanı alan oyuncular artık aynı sırayı paylaşıyor.\n- Mert'in #212 numaralı PR'ı bu ikisini `main`'e birleştiriyor; çektikten sonra çalıştırman gereken bir migrasyon yok." },
+    changes: { about: `3 files, ${changedLines} lines`, text: '- **Madalya:** `RankBadge` ilk üç oyuncuya altın, gümüş ve bronz madalya gösteriyor; diğerlerinde sıra numarası kalıyor.\n- `score.ts`’e sıradan madalyayı bulan `tierOf` yardımcısı eklendi.\n- Yeni bir test, birinciye altın madalya verildiğini kontrol ediyor.' },
+    message: { about: `3 files, ${changedLines} lines`, text: 'feat(ranking): medals for the top three\n\nRankBadge shows a gold, silver or bronze\nmedal in place of the number.\nscore.ts gets a tierOf() helper.' },
+    unpushed: { about: '1 commit', text: '- **Testler:** Puan hesabı için testler eklendi; ipucu cezasının puanı sıfırın altına düşürmediği ve yüzdenin yuvarlandığı kontrol ediliyor.' },
+    stash: { about: '1 file', text: 'Madalya rengi denemesi: rozetin arka planı renkli, kenarlık henüz son hâlinde değil' },
+    commit: { about: '2 commits, 2 files', text: 'Bu birleştirme, Mert’in seri bonusunu ve Ece’nin sıralama düzeltmesini `main`’e getiriyor. Üst üste doğru cevaplar artık soru başına 2 puan ek getiriyor, en fazla 5 seriye kadar; aynı puanı alan oyuncular da artık aynı sırayı paylaşıyor.\n\n**Dikkat:** Uygulama sıra numarasını kendisi sayıyorsa, eşit puanlarda aynı numarayı göstermek için `place` alanını kullanmalı.' },
+    day: { about: '6 commits in 4 repositories', text: '- **quizei-app:** Puan hesabı için testler eklendi, henüz gönderilmedi.\n- **quizei-frontend:** Sonuçlar için bir paylaşım kartı geldi, bağlantı tek dokunuşla kopyalanıyor; ikisi henüz gönderilmedi. Doğruluk oranı artık uygulamadaki gibi yuvarlanıyor.\n- **quizei-admin:** Kullanıcılar tablosu ülkeye göre süzülebiliyor.\n- **quizei-marketing:** Logo kitiyle bir basın sayfası eklendi.' },
   };
 
   // ── Go to: where ⌘-click on an import goes ───────────────────────────────────────────────────────
+  const lineOf = (text, part) => text.split('\n').findIndex((line) => line.includes(part)) + 1;
   const DEFINITIONS = {
-    '$lib/format|discounted': { path: 'src/lib/format.ts', line: 8, column: 17, length: 10 },
-    '$lib/format|money': { path: 'src/lib/format.ts', line: 3, column: 17, length: 5 },
-    '$lib/format|percent': { path: 'src/lib/format.ts', line: 12, column: 17, length: 7 },
-    '$lib/format|null': { path: 'src/lib/format.ts', line: 1, column: 1, length: 0 },
-    '$lib/components/PriceTag.svelte|default': { path: 'src/lib/components/PriceTag.svelte', line: 1, column: 1, length: 0 },
-    '$lib/stores/cart|cart': { path: 'src/lib/stores/cart.ts', line: 13, column: 14, length: 4 },
+    '@/lib/score|tierOf': { path: 'src/lib/score.ts', line: lineOf(SCORE_NOW, 'function tierOf'), column: 17, length: 6 },
+    '@/lib/score|percent': { path: 'src/lib/score.ts', line: lineOf(SCORE_NOW, 'function percent'), column: 17, length: 7 },
+    '@/lib/score|null': { path: 'src/lib/score.ts', line: 1, column: 1, length: 0 },
+    './Medal|Medal': { path: 'src/components/Medal.tsx', line: lineOf(MEDAL, 'function Medal'), column: 17, length: 5 },
+    '@/components/RankBadge|RankBadge': { path: 'src/components/RankBadge.tsx', line: lineOf(BADGE_NOW, 'function RankBadge'), column: 17, length: 9 },
+    '@/hooks/useRanking|useRanking': { path: 'src/hooks/useRanking.ts', line: 4, column: 14, length: 10 },
   };
 
   // ── The bridge ───────────────────────────────────────────────────────────────────────────────────
@@ -384,6 +446,7 @@ export async function enqueue(change: unknown) {
   demo.emit = (channel, ...args) => handlers[channel]?.(...args);
 
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const unpushedOf = (repoPath) => ({ 'quizei-app': unpushedApp, 'quizei-frontend': unpushedFrontend })[repoName(repoPath)] ?? [];
   const files = (repoPath) => Object.keys(FILES[repoName(repoPath)] ?? {});
   const bridge = {
     getState: async () => ({
@@ -412,15 +475,15 @@ export async function enqueue(change: unknown) {
       resize: () => undefined,
       close: () => undefined,
     },
-    incoming: async (repoPath) => ({ ok: true, commits: repoName(repoPath) === 'atlas-api' ? incomingApi : [] }),
-    unpushed: async (repoPath) => ({ ok: true, commits: repoName(repoPath) === 'atlas-web' ? unpushedWeb : repoName(repoPath) === 'atlas-mobile' ? unpushedMobile : [], canUndo: true }),
-    stashes: async (repoPath) => ({ ok: true, stashes: repoName(repoPath) === 'atlas-web' ? STASHES : [] }),
+    incoming: async (repoPath) => ({ ok: true, commits: repoName(repoPath) === 'quizei-backend' ? incomingBackend : [] }),
+    unpushed: async (repoPath) => ({ ok: true, commits: unpushedOf(repoPath), canUndo: true }),
+    stashes: async (repoPath) => ({ ok: true, stashes: repoName(repoPath) === 'quizei-app' ? STASHES : [] }),
     stash: async (_repoPath, oid) => {
       const entry = STASHES.find((stash) => stash.oid === oid) ?? STASHES[0];
-      const file = fileChange('src/lib/components/PriceTag.svelte', TAG_HEAD, TAG_HEAD.replace('<span class="price">', '<span class="price">\n  <b class="badge">Sale</b>'));
+      const file = fileChange('src/components/RankBadge.tsx', BADGE_HEAD, BADGE_HEAD.replace('  place: {', "  badge: { backgroundColor: '#f5c542' },\n  place: {"));
       return { ok: true, stash: { entry, short: entry.oid.slice(0, 7), files: [file], added: file.diff.added, removed: file.diff.removed, tooLarge: false } };
     },
-    branches: async () => ({ ok: true, current: 'feat/price-tags', branches: [{ name: 'feat/price-tags', ahead: 1, behind: 0, updatedAt: now - 40 * M }, { name: 'main', ahead: 0, behind: 0, updatedAt: now - 2 * D }, { name: 'feat/gallery-zoom', ahead: 3, behind: 1, updatedAt: now - 4 * D }] }),
+    branches: async () => ({ ok: true, current: 'feat/rank-badge', branches: [{ name: 'feat/rank-badge', ahead: 1, behind: 0, updatedAt: now - 40 * M }, { name: 'main', ahead: 0, behind: 0, updatedAt: now - 2 * D }, { name: 'feat/daily-challenge', ahead: 3, behind: 1, updatedAt: now - 4 * D }] }),
     diff: async (repoPath, path) => {
       const name = repoName(repoPath);
       const st = repos.find((r) => r.name === name)?.status;
@@ -437,6 +500,7 @@ export async function enqueue(change: unknown) {
     headText: async (repoPath, path) => ({ ok: true, text: textOf(repoName(repoPath), path, 'head') }),
     blame: async (repoPath, path, text) => {
       const head = (textOf(repoName(repoPath), path, 'head') ?? '').split('\n');
+      const blameCommit = blameOf(repoName(repoPath));
       const lines = text.split('\n').map((line) => (head.includes(line) ? blameCommit.oid : null));
       return { ok: true, lines, commits: { [blameCommit.oid]: { authorName: blameCommit.authorName, authorEmail: blameCommit.authorEmail, date: blameCommit.date, summary: blameCommit.subject } } };
     },
@@ -476,8 +540,8 @@ export async function enqueue(change: unknown) {
     },
     log: async (repoPath) => {
       const commits = LOGS[repoName(repoPath)] ?? [];
-      const unpushed = repoName(repoPath) === 'atlas-web' ? unpushedWeb.map((c) => c.oid) : repoName(repoPath) === 'atlas-mobile' ? unpushedMobile.map((c) => c.oid) : [];
-      return { ok: true, commits, hasMore: false, unpushed, upstream: repoName(repoPath) === 'atlas-docs' ? null : 'origin/main', userEmail: people.you[1] };
+      const unpushed = unpushedOf(repoPath).map((c) => c.oid);
+      return { ok: true, commits, hasMore: false, unpushed, upstream: repoName(repoPath) === 'quizei-marketing' ? null : 'origin/main', userEmail: people.you[1] };
     },
     commit: async (_repoPath, oid) => {
       const found = COMMITS[oid];
@@ -485,13 +549,13 @@ export async function enqueue(change: unknown) {
       const { summary, body, files: changed } = found;
       const added = changed.reduce((sum, file) => sum + file.diff.added, 0);
       const removed = changed.reduce((sum, file) => sum + file.diff.removed, 0);
-      return { ok: true, webUrl: `https://github.com/atlas-demo/${found.repo}/commit/${oid}`, commit: { ...summary, tooLarge: false, body, files: changed, added, removed } };
+      return { ok: true, webUrl: `https://github.com/quizei/${found.repo}/commit/${oid}`, commit: { ...summary, tooLarge: false, body, files: changed, added, removed } };
     },
     fileHistory: async () => {
-      const entries = [LOGS['atlas-web'][1], LOGS['atlas-web'][3], LOGS['atlas-web'][4]].map((c, index) => ({ commit: c, path: 'src/lib/format.ts', origPath: null, added: 6 - index, removed: index, binary: false }));
+      const entries = [LOGS['quizei-app'][1], LOGS['quizei-app'][3], LOGS['quizei-app'][4]].map((c, index) => ({ commit: c, path: 'src/lib/score.ts', origPath: null, added: 4 - index, removed: index, binary: false }));
       return { ok: true, entries, hasMore: false };
     },
-    fileChange: async () => ({ ok: true, diff: makeDiff(FORMAT_HEAD.replace(", currency = 'EUR'", ''), FORMAT_HEAD) }),
+    fileChange: async () => ({ ok: true, diff: makeDiff(SCORE_V1, SCORE_HEAD) }),
     summarize: async (_id, request) => {
       await new Promise((resolve) => setTimeout(resolve, demo.summaryDelay));
       return { ok: true, at: Date.now(), ...SUMMARIES[request.kind] };

@@ -1,5 +1,5 @@
-// The README's screenshots: the built page (`npx vite build`) in Chromium, with the made-up project of
-// bridge.js. Writes docs/images/*.png, and *.gif when ffmpeg is installed (smaller with ImageMagick). Run with
+// The README's screenshots: the built page (`npx vite build`) in Chromium, with the Quizei demo of bridge.js.
+// Writes docs/images/*.png, and *.gif when ffmpeg is installed (smaller with ImageMagick). Run with
 // `npm run screenshots`.
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -38,22 +38,23 @@ function serve() {
 const ESC = '\x1b[';
 const dim = (text) => `${ESC}2m${text}${ESC}0m`;
 const color = (code, text) => `${ESC}${code}m${text}${ESC}0m`;
-/** What the first terminal shows: the storefront's dev server, as `npm run dev` prints it. */
+/** What the first terminal shows: the web app's dev server, as `npm run dev` prints it. */
 const DEV_SERVER = [
-  `${color('36', '~/code/atlas/atlas-web')} on ${color('35', 'feat/price-tags')}`,
+  `${color('36', '~/code/quizei/quizei-frontend')} on ${color('35', 'feat/share-card')}`,
   `${color('32', '❯')} npm run dev`,
   '',
-  dim('> atlas-web@0.1.0 dev'),
-  dim('> vite dev'),
+  dim('> quizei-frontend@0.1.0 dev'),
+  dim('> next dev'),
   '',
+  `   ${color('1;35', '▲ Next.js 15.1.0')}`,
+  `   - Local:        ${color('36', 'http://localhost:3000')}`,
   '',
-  `  ${color('1;32', 'VITE')} ${color('32', 'v6.0.3')}  ${dim('ready in')} ${color('1', '412')} ${dim('ms')}`,
-  '',
-  `  ${color('32', '➜')}  ${color('1', 'Local')}:   ${color('36', 'http://localhost:5173/')}`,
-  `  ${color('32', '➜')}  ${dim('Network: use --host to expose')}`,
-  `  ${color('32', '➜')}  ${dim('press h + enter to show help')}`,
-  `${dim('12:41:07')} ${color('1;36', '[vite]')} ${color('32', 'hmr update')} ${dim('/src/lib/components/PriceTag.svelte')}`,
-  `${dim('12:43:52')} ${color('1;36', '[vite]')} ${color('32', 'hmr update')} ${dim('/src/lib/format.ts')}`,
+  ` ${color('32', '✓')} Starting...`,
+  ` ${color('32', '✓')} Ready in 1412ms`,
+  ` ${dim('○')} Compiling / ...`,
+  ` ${color('32', '✓')} Compiled / in 2.1s ${dim('(812 modules)')}`,
+  ` GET / ${color('32', '200')} in 2380ms`,
+  ` GET /play/geography ${color('32', '200')} in 214ms`,
 ].join('\r\n');
 
 async function open(browser, flags = {}, viewport = { width: 1440, height: 900 }) {
@@ -79,18 +80,18 @@ async function open(browser, flags = {}, viewport = { width: 1440, height: 900 }
   return page;
 }
 
-/** The main window with two terminals: the dev server (shown) and a Claude Code session in atlas-web. */
+/** The main window with two terminals: the web app's dev server (shown) and a Claude Code session in quizei-app. */
 async function terminals(page) {
   await page.waitForSelector('.tabbar');
   await page.getByTestId('new-claude').click();
-  await page.getByTestId('place-item').filter({ hasText: 'atlas-web' }).click();
+  await page.getByTestId('place-item').filter({ hasText: 'quizei-app' }).click();
   await page.waitForTimeout(200);
   await page.evaluate(() => {
     window.__demo.emit('tabs', [
       { id: 1, title: 'npm run dev', claude: false, busy: true },
       { id: 2, title: 'claude', claude: true, busy: false },
     ]);
-    window.__demo.emit('servers', [{ tabId: 1, port: 5173, pid: 4242, cwd: '/Users/demo/code/atlas/atlas-web' }]);
+    window.__demo.emit('servers', [{ tabId: 1, port: 3000, pid: 4242, cwd: '/Users/demo/code/quizei/quizei-frontend' }]);
   });
   await page.locator('.tab').first().click();
   await page.evaluate((text) => window.__demo.emit('pty:data', 1, text), DEV_SERVER);
@@ -203,9 +204,9 @@ async function makeGifs() {
 const scenes = {
   // The main window: terminals, a change in the diff view, the Git tab.
   async hero(browser) {
-    const page = await open(browser, { left: 520, right: 440 }, { width: 1600, height: 1000 });
+    const page = await open(browser, { left: 520, right: 440, diffMode: 'inline' }, { width: 1600, height: 1000 });
     await terminals(page);
-    await fileRow(page, 'src/lib/components/PriceTag.svelte').click();
+    await fileRow(page, 'src/components/RankBadge.tsx').click();
     await page.waitForSelector('[data-kind="diff"] .diff-body');
     await page.waitForTimeout(800);
     await shot(page, 'hero', undefined, { window: true });
@@ -222,34 +223,34 @@ const scenes = {
   // The Git tab: changes and the commit box, incoming commits and the main button, unpushed, stashes.
   async git(browser) {
     const page = await open(browser, {}, { width: 1440, height: 1100 });
-    await expand(page, 'atlas-api');
-    await page.getByTestId('commit-message').first().fill('feat(pricing): show the discounted price');
+    await expand(page, 'quizei-backend');
+    await page.getByTestId('commit-message').first().fill('feat(ranking): a medal for the top three');
     const stashes = page.getByTestId('file-group-head').filter({ hasText: 'STASHES' });
     await stashes.click();
     await page.waitForTimeout(400);
     const panel = await region(page, 'section.git');
-    const api = await region(page, '[data-testid="repo-row"][data-repo="atlas-api"]');
-    await shot(page, 'git', { ...panel, height: api.y + api.height - panel.y });
+    const backend = await region(page, '[data-testid="repo-row"][data-repo="quizei-backend"]');
+    await shot(page, 'git', { ...panel, height: backend.y + backend.height - panel.y });
     await page.close();
   },
 
   // Claude summaries: what a pull brings, then a commit message written from the changes.
   async summaries(browser) {
     const page = await open(browser, {}, { width: 1440, height: 1000 });
-    await expand(page, 'atlas-api');
-    for (const name of ['atlas-web']) {
+    await expand(page, 'quizei-backend');
+    for (const name of ['quizei-app']) {
       const row = repo(page, name);
       if ((await row.getAttribute('aria-expanded')) === 'true') await row.getByTestId('repo-toggle').click();
     }
     const panel = { ...(await region(page, 'section.git')), height: 560 };
     await frame(page, 'summaries', 1.4, panel);
     await page.evaluate(() => (window.__demo.summaryDelay = 60_000));
-    await repo(page, 'atlas-api').getByTestId('summarize-incoming').click();
+    await repo(page, 'quizei-backend').getByTestId('summarize-incoming').click();
     await page.waitForTimeout(300);
     await frame(page, 'summaries', 1.4, panel);
-    await repo(page, 'atlas-api').getByTestId('incoming-summary').getByRole('button', { name: 'Cancel' }).click();
+    await repo(page, 'quizei-backend').getByTestId('incoming-summary').getByRole('button', { name: 'Cancel' }).click();
     await page.evaluate(() => (window.__demo.summaryDelay = 50));
-    await repo(page, 'atlas-api').getByTestId('summarize-incoming').click();
+    await repo(page, 'quizei-backend').getByTestId('summarize-incoming').click();
     await page.waitForTimeout(500);
     await frame(page, 'summaries', 3.5, panel);
     await page.close();
@@ -259,9 +260,9 @@ const scenes = {
   async message(browser) {
     const page = await open(browser);
     await page.evaluate(() => (window.__demo.summaryDelay = 50));
-    await repo(page, 'atlas-web').getByTestId('write-message').click();
+    await repo(page, 'quizei-app').getByTestId('write-message').click();
     await page.waitForTimeout(500);
-    await repo(page, 'atlas-web').getByTestId('summarize-changes').click();
+    await repo(page, 'quizei-app').getByTestId('summarize-changes').click();
     await page.waitForTimeout(500);
     const panel = await region(page, 'section.git');
     await shot(page, 'summary-changes', { ...panel, height: 620 });
@@ -270,8 +271,8 @@ const scenes = {
 
   // A change side by side, with syntax colors.
   async diff(browser) {
-    const page = await open(browser, { left: 300, right: 340 });
-    await fileRow(page, 'src/lib/components/PriceTag.svelte').click();
+    const page = await open(browser, { left: 240, right: 300 });
+    await fileRow(page, 'src/components/RankBadge.tsx').click();
     await page.waitForSelector('[data-kind="diff"] .diff-body');
     await page.waitForTimeout(800);
     await shot(page, 'diff', { ...(await region(page, '.center')), height: 600 });
@@ -281,16 +282,16 @@ const scenes = {
   // The editor: changed-line bars, who changed the cursor's line; then ⌘-click (Ctrl-click off a Mac) to a definition.
   async editor(browser) {
     const page = await open(browser, { left: 300, right: 340 });
-    await fileRow(page, 'src/lib/components/PriceTag.svelte').click();
+    await fileRow(page, 'src/components/RankBadge.tsx').click();
     await page.waitForSelector('[data-kind="diff"] [data-testid="view-header"]');
     await page.getByTestId('view-header').getByRole('button', { name: 'Open file' }).click();
     await page.waitForSelector('[data-kind="file"] .monaco-editor .view-lines');
     await page.waitForTimeout(1200);
     const lines = page.locator('[data-kind="file"] .view-lines .view-line');
-    await lines.nth(3).click({ position: { x: 200, y: 8 } });
+    await lines.nth(4).click({ position: { x: 200, y: 8 } });
     await page.waitForTimeout(600);
     const center = await region(page, '.center');
-    const token = page.locator('[data-kind="file"] .view-lines span span', { hasText: 'discounted' }).nth(1);
+    const token = page.locator('[data-kind="file"] .view-lines span span', { hasText: 'tierOf' }).nth(1);
     const box = await token.boundingBox();
     await frame(page, 'goto', 1.2, { ...center, height: 640 });
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -309,7 +310,7 @@ const scenes = {
   async quickOpen(browser) {
     // The center panel in the middle of the window, where the palette is.
     const page = await open(browser, { left: 300, right: 300 });
-    for (const path of ['app/sync/queue.ts', 'src/lib/components/PriceTag.svelte', 'src/lib/format.ts']) {
+    for (const path of ['src/modules/share/share-card.tsx', 'src/components/RankBadge.tsx', 'src/lib/score.ts']) {
       await fileRow(page, path).click();
       await page.waitForSelector('[data-kind="diff"] .diff-body');
       await page.waitForTimeout(400);
@@ -321,7 +322,7 @@ const scenes = {
     await page.waitForSelector('[data-testid="quick-open-input"]');
     await page.waitForTimeout(300);
     await frame(page, 'quick-open', 1.6, area);
-    await page.getByTestId('quick-open-input').pressSequentially('cart', { delay: 60 });
+    await page.getByTestId('quick-open-input').pressSequentially('ranking', { delay: 60 });
     await page.waitForTimeout(400);
     await frame(page, 'quick-open', 2.4, area);
     await page.keyboard.press('Enter');
@@ -334,10 +335,10 @@ const scenes = {
   async search(browser) {
     const page = await open(browser, {}, { width: 1440, height: 900 });
     await rightTab(page, 'Search');
-    await page.getByTestId('search-input').fill('money');
+    await page.getByTestId('search-input').fill('percent');
     await page.waitForTimeout(700);
     await page.getByRole('button', { name: 'Toggle Replace' }).click();
-    await page.getByTestId('replace-input').fill('formatPrice');
+    await page.getByTestId('replace-input').fill('asPercent');
     await page.waitForTimeout(500);
     const panel = await region(page, 'section.git');
     const last = await region(page, '[data-testid="search-line"] >> nth=-1');
@@ -350,8 +351,8 @@ const scenes = {
     const page = await open(browser, { left: 300, right: 440 });
     await page.evaluate(() => (window.__demo.summaryDelay = 50));
     // The merge a pull would bring, opened from INCOMING, explained.
-    await expand(page, 'atlas-api');
-    await repo(page, 'atlas-api').getByTestId('incoming-row').first().click();
+    await expand(page, 'quizei-backend');
+    await repo(page, 'quizei-backend').getByTestId('incoming-row').first().click();
     await page.waitForSelector('[data-kind="commit"] .commit-title');
     await page.getByTestId('explain-commit').click();
     await page.waitForTimeout(600);
@@ -370,14 +371,14 @@ const scenes = {
     const page = await open(browser, { left: 300, right: 400 }, { width: 1440, height: 900 });
     await rightTab(page, 'Files');
     const opened = async (row) => (await row.getAttribute('aria-expanded')) === 'true';
-    const web = page.locator('[data-testid="files-repo"][data-repo="atlas-web"] [data-testid="tree-row"]').first();
+    const web = page.locator('[data-testid="files-repo"][data-repo="quizei-app"] [data-testid="tree-row"]').first();
     if (!(await opened(web))) await web.click();
-    for (const name of ['src', 'lib', 'components']) {
-      const row = page.locator(`[data-testid="files-repo"][data-repo="atlas-web"] [data-testid="tree-row"][data-name="${name}"]`).first();
+    for (const name of ['src', 'components', 'lib']) {
+      const row = page.locator(`[data-testid="files-repo"][data-repo="quizei-app"] [data-testid="tree-row"][data-name="${name}"]`).first();
       if (!(await opened(row))) await row.click();
       await page.waitForTimeout(150);
     }
-    await page.locator('[data-testid="tree-row"][data-name="PriceTag.svelte"]').first().click();
+    await page.locator('[data-testid="tree-row"][data-name="RankBadge.tsx"]').first().click();
     await page.waitForTimeout(1200);
     const panel = await region(page, 'section.git');
     await shot(page, 'files', { ...panel, height: 620 });
@@ -387,7 +388,7 @@ const scenes = {
   // A file's history: the commits that changed it, the selected one's change below.
   async fileHistory(browser) {
     const page = await open(browser, { left: 300, right: 340 });
-    await fileRow(page, 'src/lib/format.ts').click();
+    await fileRow(page, 'src/lib/score.ts').click();
     await page.waitForSelector('[data-kind="diff"] [data-testid="view-header"]');
     await page.getByTestId('view-header').getByRole('button', { name: 'History' }).click();
     await page.waitForSelector('[data-kind="history"]');
