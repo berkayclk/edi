@@ -395,6 +395,18 @@ export type SummaryResult =
       resetsAt?: number | null;
     };
 
+/** ⌘-click in the editor on an import: the module it names, and a name it exports (`default` for its default export) or null for the module itself. */
+export interface DefinitionQuery {
+  specifier: string;
+  name: string | null;
+}
+
+/**
+ * Where it goes: a file in the repository (relative path) and a place in it (1-based; `length` to select).
+ * `exact`: the name's export was found; otherwise the file opens at its top.
+ */
+export type DefinitionResult = { ok: true; path: string; line: number; column: number; length: number; exact: boolean } | { ok: false; error: string };
+
 /** Events the main process sends to the page on its own. */
 export interface EdiEvents {
   workspace: [view: WorkspaceView];
@@ -539,6 +551,8 @@ export interface EdiApi {
   summarize(id: number, request: SummaryRequest): Promise<SummaryResult>;
   /** Stops a run: it resolves as cancelled. */
   cancelSummary(id: number): void;
+  /** ⌘-click on an import in the file `fromPath` (relative to the repo): the file it names, and where the name is exported there. */
+  findDefinition(repoPath: string, fromPath: string, query: DefinitionQuery): Promise<DefinitionResult>;
   /** Opens the file in an editor, or the repo folder if `filePath` is null. */
   openIn(editor: EditorId, repoPath: string, filePath: string | null): Promise<OpResult>;
   /** Opens a web link from the terminal in the default browser (http/https only). */

@@ -74,6 +74,13 @@ const BY_NAME: Record<string, Language> = {
   '.profile': SHELL,
 };
 
+/** The extensions (with their dot) that a language is known by. */
+export function extensionsOf(id: string): string[] {
+  return Object.entries(BY_EXTENSION)
+    .filter(([, language]) => language.id === id)
+    .map(([extension]) => `.${extension}`);
+}
+
 /** `null` for an unknown file or one without an extension: shown as plain text. */
 export function languageOf(path: string): Language | null {
   const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase();

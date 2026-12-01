@@ -75,6 +75,7 @@ const api: EdiApi = {
   claudeUsage: () => ipcRenderer.invoke('usage:get'),
   summarize: (id, request) => ipcRenderer.invoke('claude:summarize', id, request),
   cancelSummary: (id) => ipcRenderer.send('claude:cancel', id),
+  findDefinition: (repoPath, fromPath, query) => ipcRenderer.invoke('code:definition', repoPath, fromPath, query),
   openIn: (editor, repoPath, filePath) => ipcRenderer.invoke('view:openIn', editor, repoPath, filePath),
   openUrl: (url) => ipcRenderer.invoke('shell:openUrl', url),
   log: (repoPath, count) => ipcRenderer.invoke('history:log', repoPath, count),

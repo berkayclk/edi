@@ -63,6 +63,7 @@ import { tabStates } from './tabs.js';
 import { HistoryOps } from './historyOps.js';
 import { SearchOps } from './searchOps.js';
 import { SummaryOps } from './summaryOps.js';
+import { GoToOps } from './goTo.js';
 import { duplicateSnippet, placeOf, saveSnippet, typedCommand } from './snippets.js';
 import { openUrl } from './openUrl.js';
 import { Serial } from './serial.js';
@@ -115,6 +116,7 @@ export class AppCore {
   readonly historyOps: HistoryOps;
   readonly searchOps: SearchOps;
   readonly summaryOps: SummaryOps;
+  readonly goToOps: GoToOps;
   private state: Persisted;
   /** Open files with unsaved edits, as the page last reported. */
   private unsavedFiles = 0;
@@ -186,6 +188,7 @@ export class AppCore {
     this.historyOps = new HistoryOps(this.workspace, { menu: (items) => this.popup(items) });
     this.searchOps = new SearchOps(this.workspace);
     this.summaryOps = new SummaryOps(this.workspace, { usage: () => readUsage(this.usagePath) });
+    this.goToOps = new GoToOps(this.workspace);
     this.ptys = new PtyManager({
       // A shell set through EDI_SHELL is the tests': it doesn't read the profile of whoever runs them.
       shell: process.env.EDI_SHELL,
@@ -908,6 +911,7 @@ export class AppCore {
     ipcMain.handle('usage:get', () => this.readUsage());
     ipcMain.handle('claude:summarize', (_event, id: unknown, request: unknown) => this.summaryOps.summarize(id, request));
     ipcMain.on('claude:cancel', (_event, id: unknown) => this.summaryOps.cancel(id));
+    ipcMain.handle('code:definition', (_event, repoPath: unknown, fromPath: unknown, query: unknown) => this.goToOps.definition(repoPath, fromPath, query));
     this.usageTimer = setInterval(() => void this.pollUsage(), USAGE_MS);
     this.autoFetch.start();
   }

@@ -5,7 +5,8 @@ import type { HighlighterCore } from 'shiki/core';
 import * as monaco from 'monaco-esm/editor/editor.api.js';
 import EditorWorker from 'monaco-esm/editor/editor.worker.js?worker';
 import { MAX_LINE_CHARS, THEME, getHighlighter, loadLanguage } from '../../highlight/highlight';
-import { LOADERS, languageOf } from '../../highlight/languages';
+import { LOADERS, extensionsOf, languageOf } from '../../highlight/languages';
+import { type FilePlace, type GoToTarget, installGoTo, setOpener, setPlace } from './goTo';
 import type { EditDoc } from '../editSession';
 import type { LineChange } from './lineChanges';
 import './contributions.js';
@@ -31,7 +32,8 @@ function bridge(core: HighlighterCore, id: string | null): Promise<void> {
     pending = (async () => {
       if (id) {
         await loadLanguage(core, id);
-        monaco.languages.register({ id });
+        // With its extensions, Monaco can tell another file's language by its name (⌘'s code preview).
+        monaco.languages.register({ id, extensions: extensionsOf(id) });
       }
       if (id === null && themed) return;
       const { setTheme, create } = monaco.editor;
@@ -52,19 +54,36 @@ function bridge(core: HighlighterCore, id: string | null): Promise<void> {
   return pending;
 }
 
-export interface EditorDocument extends EditDoc {
-  model: monaco.editor.ITextModel;
-  dispose(): void;
-}
-
-/** A Monaco model for an open file; it keeps the text and undo history while its tab is open. */
-export async function createDocument(text: string, path: string): Promise<EditorDocument> {
+/** The Monaco language for a file's path, its colors loaded; null for plain text. */
+async function languageFor(path: string): Promise<string | null> {
   const core = await getHighlighter();
   const language = languageOf(path);
   const id = language && LOADERS[language.id] ? language.id : null;
   await bridge(core, null);
   if (id) await bridge(core, id).catch(() => undefined);
-  const model = monaco.editor.createModel(text, id && monaco.languages.getLanguages().some((l) => l.id === id) ? id : 'plaintext');
+  return id && monaco.languages.getLanguages().some((known) => known.id === id) ? id : null;
+}
+
+installGoTo(monaco, languageFor);
+
+/** Numbers the documents' addresses. */
+let documents = 0;
+
+export interface EditorDocument extends EditDoc {
+  model: monaco.editor.ITextModel;
+  dispose(): void;
+}
+
+/**
+ * A Monaco model for an open file; it keeps the text and undo history while its tab is open. `place`: the file
+ * in its repository, so ⌘-click can follow its imports (an untitled file has none).
+ */
+export async function createDocument(text: string, path: string, place?: FilePlace): Promise<EditorDocument> {
+  const id = await languageFor(path);
+  // Named after the file, so Monaco can tell its language by its name (⌘'s code preview of a name in this file).
+  const uri = monaco.Uri.from({ scheme: 'inmemory', path: `/edi/${++documents}/${path.slice(path.lastIndexOf('/') + 1)}` });
+  const model = monaco.editor.createModel(text, id ?? 'plaintext', uri);
+  if (place) setPlace(model, place);
   return {
     model,
     getValue: () => model.getValue(),
@@ -102,6 +121,8 @@ export interface EditorOptions {
   /** The line of the cursor, whenever it moves to another line. */
   onCursorLine(line: number): void;
   onNoteClick(): void;
+  /** ⌘-click went to another file: open it there. */
+  onGoTo?(target: GoToTarget): void;
 }
 
 const CHANGE_CLASS: Record<LineChange['kind'], string> = {
@@ -137,6 +158,7 @@ export function mountEditor(element: HTMLElement, doc: EditorDocument, options: 
     fixedOverflowWidgets: true,
   });
   editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => options.onSave());
+  if (options.onGoTo) setOpener(editor, options.onGoTo);
   if (options.viewState) editor.restoreViewState(options.viewState as monaco.editor.ICodeEditorViewState);
 
   const changes = editor.createDecorationsCollection();
